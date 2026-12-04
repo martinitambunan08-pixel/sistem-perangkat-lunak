@@ -567,14 +567,23 @@
                                 Sisa {{ $item->remaining_portions }} porsi
                             </p>
 
-                            <button
-                                class="order-button"
-                                type="button"
-                                {{ $item->remaining_portions < 1 ? 'disabled' : '' }}
-                                onclick="alert('Fitur pemesanan belum diaktifkan.');"
-                            >
-                                ♧ &nbsp; Pesan
-                            </button>
+                            
+@php
+    $slot = $slotsByProduct->get($item->product_id);
+@endphp
+
+<button
+    class="order-button"
+    type="button"
+    data-product-id="{{ $item->product_id }}"
+    data-price="{{ $item->product->price }}"
+    data-slot-code="{{ $slot ? $slot->slot_number : '' }}"
+    data-machine-id="{{ $machine?->id ?? '' }}"
+    {{ $item->remaining_portions < 1 || !$slot || !$machine ? 'disabled' : '' }}
+>
+    ♧ &nbsp; Pesan
+</button>
+
 
                         </article>
 
@@ -628,9 +637,132 @@
     </div>
 </nav>
 
+
 <footer>
     Sistem Perangkat Lunak Mesin Penjual Makanan Panas Otomatis
 </footer>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.order-button').forEach(function (button) {
+        button.addEventListener('click', async function () {
+            if (button.disabled) return;
+
+            const machineId = Number(button.dataset.machineId);
+            const slotCode = button.dataset.slotCode;
+            const price = Number(button.dataset.price);
+            const card = button.closest('.food-card');
+            const productName = card.querySelector('.food-name')
+                .textContent.trim();
+
+            if (!machineId || !slotCode || price <= 0) {
+                alert('Data mesin, slot, atau harga tidak valid.');
+                return;
+            }
+
+            if (!confirm(
+                'Pesan ' + productName + ' seharga Rp' +
+                price.toLocaleString('id-ID') +
+                '?\n\nPembayaran menggunakan simulasi QRIS.'
+            )) return;
+
+            const originalText = button.innerHTML;
+            button.disabled = true;
+            button.textContent = 'Memproses...';
+
+            async function postJson(url, data) {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (!response.ok || result.success === false) {
+                    throw new Error(
+                        result.message || 'Permintaan gagal diproses.'
+                    );
+                }
+
+                return result;
+            }
+
+            try {
+                // 1. Membuat pesanan.
+                const orderResult = await postJson(
+                    '{{ url('/api/v1/orders') }}',
+                    {
+                        customer_id: 1,
+                        machine_id: machineId,
+                        slot_code: slotCode,
+                        quantity: 1,
+                        total_price: price
+                    }
+                );
+
+                const order = orderResult.data;
+
+                if (!order || !order.id) {
+                    throw new Error('ID pesanan tidak ditemukan.');
+                }
+
+                // 2. Simulasi pembayaran QRIS.
+                const paymentResult = await postJson(
+                    '{{ url('/api/v1/payments/simulate') }}',
+                    {
+                        order_id: order.id,
+                        status: 'success'
+                    }
+                );
+
+                const payment = paymentResult.data;
+
+                if (!payment || !payment.id) {
+                    throw new Error('ID pembayaran tidak ditemukan.');
+                }
+
+                // 3. Konfirmasi pengeluaran makanan.
+                await postJson(
+                    '{{ url('/api/v1/payments') }}/' +
+                    payment.id + '/confirm-dispense',
+                    {
+                        machine_id: machineId,
+                        slot_number: slotCode,
+                        quantity: 1
+                    }
+                );
+
+                alert(
+                    'Pesanan berhasil diproses!\n\n' +
+                    'Nomor pesanan: ' +
+                    (order.order_number || order.id) + '\n' +
+                    'Makanan: ' + productName + '\n' +
+                    'Total: Rp' + price.toLocaleString('id-ID') + '\n' +
+                    'Pembayaran: Simulasi QRIS berhasil\n' +
+                    'Status: Selesai'
+                );
+
+                window.location.reload();
+
+            } catch (error) {
+                alert(
+                    'Proses pesanan belum selesai: ' +
+                    error.message +
+                    '\n\nJangan langsung mencoba kembali. ' +
+                    'Periksa dahulu status pesanan dan stok.'
+                );
+
+                button.disabled = false;
+                button.innerHTML = originalText;
+            }
+        });
+    });
+});
+</script>
 
 </body>
 </html>
