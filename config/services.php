@@ -35,4 +35,15 @@ return [
         ],
     ],
 
+'mqtt' => [
+    'host' => env('MQTT_HOST', '127.0.0.1'),
+    'port' => (int) env('MQTT_PORT', 1885),
+    'username' => env('MQTT_USERNAME'),
+    'password' => env('MQTT_PASSWORD'),
+    'telemetry_topic' => env(
+        'MQTT_TELEMETRY_TOPIC',
+        'pbl/machines/+/telemetry'
+    ),
+],
+
 ];
