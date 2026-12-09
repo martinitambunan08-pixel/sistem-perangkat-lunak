@@ -15,12 +15,24 @@ class AdminDashboardController extends Controller
 {
     public function index()
     {
+        $slotStockColumn = Schema::hasTable('machine_slots')
+            ? (Schema::hasColumn('machine_slots', 'current_qty')
+                ? 'current_qty'
+                : (Schema::hasColumn('machine_slots', 'current_stock') ? 'current_stock' : null))
+            : null;
+
+        $machineQuery = Machine::query()->orderBy('name');
+
+        if (Schema::hasTable('machine_slots')) {
+            $machineQuery->withCount('slots');
+
+            if ($slotStockColumn !== null) {
+                $machineQuery->withSum('slots as slots_sum_current_qty', $slotStockColumn);
+            }
+        }
+
         $machines = Schema::hasTable('machines')
-            ? Machine::query()
-                ->withCount('slots')
-                ->withSum('slots', 'current_qty')
-                ->orderBy('name')
-                ->get()
+            ? $machineQuery->get()
             : collect();
 
         $activeMachines = $machines->count();
@@ -37,8 +49,8 @@ class AdminDashboardController extends Controller
 
         $lowStockSlots = 0;
 
-        if (Schema::hasTable('machine_slots')) {
-            $lowStockSlots = MachineSlot::where('current_qty', '<=', 2)
+        if (Schema::hasTable('machine_slots') && $slotStockColumn !== null) {
+            $lowStockSlots = MachineSlot::where($slotStockColumn, '<=', 2)
                 ->where('status', '!=', 'disabled')
                 ->count();
         } elseif (Schema::hasTable('product_inventories')) {

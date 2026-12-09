@@ -10,6 +10,7 @@ use App\Models\ProductInventory;
 use App\Models\TelemetryData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -21,12 +22,19 @@ class AdminMachineController extends Controller
 
     public function index()
     {
-        $machines = Machine::query()
-            ->withCount('slots')
-            ->withSum('slots', 'current_qty')
-            ->orderBy('name')
-            ->get();
+        $slotStockColumn = Schema::hasColumn('machine_slots', 'current_qty')
+            ? 'current_qty'
+            : (Schema::hasColumn('machine_slots', 'current_stock') ? 'current_stock' : null);
 
+        $machineQuery = Machine::query()
+            ->withCount('slots')
+            ->orderBy('name');
+
+        if ($slotStockColumn !== null) {
+            $machineQuery->withSum('slots as slots_sum_current_qty', $slotStockColumn);
+        }
+
+        $machines = $machineQuery->get();
         $latestTelemetry = $this->latestTelemetry($machines->pluck('id'));
 
         $stats = [
@@ -35,9 +43,11 @@ class AdminMachineController extends Controller
             'attention' => $machines->whereIn('status', ['maintenance', 'offline'])->count(),
             'inactive'  => $machines->where('status', 'inactive')->count(),
             'slots'     => $machines->sum('slots_count'),
-            'low_stock' => MachineSlot::where('current_qty', '<=', 2)
-                ->where('status', '!=', 'disabled')
-                ->count(),
+            'low_stock' => $slotStockColumn !== null
+                ? MachineSlot::where($slotStockColumn, '<=', 2)
+                    ->where('status', '!=', 'disabled')
+                    ->count()
+                : 0,
         ];
 
         return view('admin.machines.index', compact('machines', 'latestTelemetry', 'stats'));
