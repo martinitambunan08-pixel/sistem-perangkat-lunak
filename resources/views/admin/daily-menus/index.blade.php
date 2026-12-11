@@ -1,355 +1,152 @@
+@extends('layouts.admin')
 
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Menu Harian | SajiHangat Admin</title>
+@section('title', 'Menu Harian | SajiHangat Admin')
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f8f5f0;
-            color: #292524;
-        }
-
-        header {
-            background: #9f2d12;
-            color: white;
-            padding: 22px 6%;
-        }
-
-        header h1 {
-            margin: 0 0 6px;
-            font-size: 25px;
-        }
-
-        header p {
-            margin: 0;
-            color: #ffe5d5;
-            font-size: 14px;
-        }
-
-        main {
-            max-width: 1100px;
-            margin: 30px auto;
-            padding: 0 20px;
-        }
-
-        .topbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 15px;
-            flex-wrap: wrap;
-            margin-bottom: 22px;
-        }
-
-        .topbar h2 {
-            margin: 0 0 6px;
-        }
-
-        .muted {
-            color: #78716c;
-            font-size: 14px;
-        }
-
-        .panel {
-            background: white;
-            padding: 25px;
-            border-radius: 14px;
-            margin-bottom: 25px;
-            box-shadow: 0 3px 15px #00000008;
-        }
-
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 18px;
-            margin-bottom: 22px;
-        }
-
-        label {
-            display: block;
-            font-size: 14px;
-            font-weight: bold;
-            margin-bottom: 8px;
-        }
-
-        input, select {
-            width: 100%;
-            padding: 11px 12px;
-            border: 1px solid #d6d3d1;
-            border-radius: 8px;
-            font-size: 14px;
-            background: white;
-        }
-
-        .product-list {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 14px;
-        }
-
-        .product-card {
-            border: 1px solid #e7e5e4;
-            border-radius: 12px;
-            padding: 16px;
-        }
-
-        .product-heading {
-            display: flex;
-            gap: 10px;
-            align-items: flex-start;
-            margin-bottom: 15px;
-        }
-
-        .product-heading input[type="checkbox"] {
-            width: 18px;
-            height: 18px;
-            margin-top: 2px;
-            accent-color: #c9360b;
-        }
-
-        .product-name {
-            font-weight: bold;
-            margin-bottom: 5px;
-        }
-
-        .product-fields {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px;
-        }
-
-        .product-fields label {
-            font-size: 12px;
-        }
-
-        .button {
-            display: inline-block;
-            border: none;
-            border-radius: 8px;
-            padding: 12px 18px;
-            font-weight: bold;
-            font-size: 14px;
-            cursor: pointer;
-            text-decoration: none;
-        }
-
-        .primary {
-            background: #c9360b;
-            color: white;
-        }
-
-        .secondary {
-            background: #f5e7dc;
-            color: #9f2d12;
-        }
-
-        .success, .error {
-            padding: 13px 15px;
-            border-radius: 8px;
-            margin-bottom: 18px;
-        }
-
-        .success {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .error {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .table-wrap {
-            overflow-x: auto;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            min-width: 550px;
-        }
-
-        th, td {
-            padding: 13px;
-            border-bottom: 1px solid #e7e5e4;
-            text-align: left;
-            font-size: 14px;
-        }
-
-        th {
-            background: #faf7f3;
-        }
-
-        .status {
-            display: inline-block;
-            padding: 5px 9px;
-            border-radius: 20px;
-            font-size: 12px;
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .status.active {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .empty {
-            color: #78716c;
-            text-align: center;
-            padding: 25px;
-        }
-
-        @media (max-width: 700px) {
-            .form-grid, .product-list {
-                grid-template-columns: 1fr;
-            }
-
-            .panel {
-                padding: 17px;
-            }
-        }
-    </style>
-</head>
-
-<body>
-<header>
-    <h1>SajiHangat | Admin</h1>
-    <p>Pengelolaan menu makanan dan stok porsi harian</p>
-</header>
-
-<main>
-    <div class="topbar">
+@section('content')
+    {{-- Header halaman --}}
+    <div class="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
         <div>
-            <h2>Menu Harian</h2>
-            <div class="muted">
-                Pilih makanan yang tersedia untuk ditampilkan kepada customer.
+            <div class="mb-3 flex items-center gap-2 text-xs font-semibold text-sajihangat-muted">
+                <a href="{{ route('admin.dashboard') }}" class="hover:text-sajihangat-primary">
+                    Admin
+                </a>
+                <span>/</span>
+                <span class="text-sajihangat-primary">Menu Harian</span>
             </div>
+
+            <h1 class="text-3xl font-extrabold tracking-tight text-sajihangat-dark">
+                Manajemen Menu Harian
+            </h1>
+
+            <p class="mt-2 text-sm text-sajihangat-muted">
+                Kelola pilihan makanan, harga, dan jumlah porsi yang tersedia setiap hari.
+            </p>
         </div>
 
-        <a href="{{ route('admin.dashboard') }}" class="button secondary">
+        <a href="{{ route('admin.dashboard') }}" class="btn-secondary shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m15 18-6-6 6-6"/>
+            </svg>
             Kembali ke Dashboard
         </a>
     </div>
 
-    @if (session('success'))
-        <div class="success">{{ session('success') }}</div>
-    @endif
-
-    @if ($errors->any())
-        <div class="error">
-            <strong>Data belum berhasil disimpan:</strong>
-            <ul>
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+    {{-- Form tambah menu --}}
+    <section class="panel mb-7 overflow-hidden">
+        <div class="border-b border-sajihangat-border px-5 py-5 sm:px-7">
+            <h2 class="text-lg font-extrabold text-sajihangat-dark">
+                Tambah Menu Harian
+            </h2>
+            <p class="mt-1 text-sm leading-6 text-sajihangat-muted">
+                Harga akan memperbarui harga produk di database.
+                Pilih status Aktif agar menu dapat ditampilkan oleh halaman customer.
+            </p>
         </div>
-    @endif
 
-    <section class="panel">
-        <h3>Tambah Menu Harian</h3>
-        <p class="muted">
-            Harga akan memperbarui harga produk di database.
-            Pilih status Aktif agar menu dapat ditampilkan oleh halaman customer.
-        </p>
-
-        <form action="{{ route('admin.daily-menus.store') }}" method="POST">
+        <form action="{{ route('admin.daily-menus.store') }}" method="POST" class="p-5 sm:p-7">
             @csrf
 
-            <div class="form-grid">
+            {{-- Tanggal dan status --}}
+            <div class="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div>
-                    <label for="menu_date">Tanggal Menu</label>
+                    <label for="menu_date" class="mb-2 block text-sm font-semibold text-sajihangat-dark">
+                        Tanggal Menu
+                    </label>
+
                     <input
                         type="date"
                         id="menu_date"
                         name="menu_date"
                         value="{{ old('menu_date', now()->toDateString()) }}"
                         required
+                        class="form-input"
                     >
                 </div>
 
                 <div>
-                    <label for="status">Status Menu</label>
-                    <select id="status" name="status" required>
-                        <option value="draft"
-                            {{ old('status') === 'draft' ? 'selected' : '' }}>
+                    <label for="status" class="mb-2 block text-sm font-semibold text-sajihangat-dark">
+                        Status Menu
+                    </label>
+
+                    <select id="status" name="status" required class="form-input">
+                        <option value="draft" {{ old('status') === 'draft' ? 'selected' : '' }}>
                             Draft
                         </option>
-                        <option value="active"
-                            {{ old('status', 'active') === 'active' ? 'selected' : '' }}>
+                        <option value="active" {{ old('status', 'active') === 'active' ? 'selected' : '' }}>
                             Aktif
                         </option>
                     </select>
                 </div>
             </div>
 
-            <h3>Pilih Produk</h3>
-            <p class="muted">
-                Centang produk, lalu masukkan harga dan jumlah porsi yang tersedia.
-            </p>
+            {{-- Pilihan produk --}}
+            <div class="mb-5">
+                <h3 class="text-lg font-bold text-sajihangat-dark">
+                    Pilih Produk
+                </h3>
+                <p class="mt-1 text-sm text-sajihangat-muted">
+                    Centang produk, lalu masukkan harga dan jumlah porsi yang tersedia.
+                </p>
+            </div>
 
-            <div class="product-list">
+            <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
                 @forelse ($products as $product)
-                    <div class="product-card">
-                        <div class="product-heading">
+                    <div class="rounded-xl border border-sajihangat-border bg-white p-4 transition hover:border-[#D9B69A] sm:p-5">
+                        <div class="mb-5 flex items-start gap-3">
                             <input
                                 type="checkbox"
                                 id="product_{{ $product->id }}"
                                 name="product_ids[]"
                                 value="{{ $product->id }}"
-                                {{ in_array(
-                                    $product->id,
-                                    old('product_ids', [])
-                                ) ? 'checked' : '' }}
+                                {{ in_array($product->id, old('product_ids', [])) ? 'checked' : '' }}
+                                class="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[#BD360D]"
                             >
 
-                            <div>
+                            <div class="min-w-0">
                                 <label
                                     for="product_{{ $product->id }}"
-                                    class="product-name"
+                                    class="cursor-pointer text-sm font-bold text-sajihangat-dark"
                                 >
                                     {{ $product->name }}
                                 </label>
 
-                                <div class="muted">
+                                <p class="mt-1 text-xs text-sajihangat-muted">
                                     {{ $product->category->name ?? 'Tanpa kategori' }}
-                                </div>
+                                </p>
                             </div>
                         </div>
 
-                        <div class="product-fields">
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label for="price_{{ $product->id }}">
+                                <label
+                                    for="price_{{ $product->id }}"
+                                    class="mb-2 block text-xs font-semibold text-sajihangat-dark"
+                                >
                                     Harga (Rp)
                                 </label>
+
                                 <input
                                     type="number"
                                     id="price_{{ $product->id }}"
                                     name="prices[{{ $product->id }}]"
                                     min="0"
                                     step="500"
-                                    value="{{ old(
-                                        'prices.' . $product->id,
-                                        (int) $product->price
-                                    ) }}"
+                                    value="{{ old('prices.' . $product->id, (int) $product->price) }}"
                                     required
+                                    class="form-input"
                                 >
                             </div>
 
                             <div>
-                                <label for="portions_{{ $product->id }}">
+                                <label
+                                    for="portions_{{ $product->id }}"
+                                    class="mb-2 block text-xs font-semibold text-sajihangat-dark"
+                                >
                                     Jumlah Porsi
                                 </label>
+
                                 <input
                                     type="number"
                                     id="portions_{{ $product->id }}"
@@ -358,71 +155,105 @@
                                     step="1"
                                     value="{{ old('portions.' . $product->id, 10) }}"
                                     required
+                                    class="form-input"
                                 >
                             </div>
                         </div>
                     </div>
                 @empty
-                    <p class="empty">Belum ada produk di database.</p>
+                    <div class="rounded-xl border border-dashed border-sajihangat-border px-5 py-10 text-center xl:col-span-2">
+                        <p class="text-sm text-sajihangat-muted">
+                            Belum ada produk di database.
+                        </p>
+                    </div>
                 @endforelse
             </div>
 
-            <div style="margin-top: 24px;">
-                <button type="submit" class="button primary">
+            <div class="mt-7 flex justify-end border-t border-sajihangat-border pt-5">
+                <button type="submit" class="btn-primary">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17"
+                         viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l7 7v9a2 2 0 0 1-2 2Z"/>
+                        <path d="M17 21v-8H7v8"/>
+                        <path d="M7 3v5h8"/>
+                    </svg>
                     Simpan Menu
                 </button>
             </div>
         </form>
     </section>
 
-    <section class="panel">
-        <h3>Daftar Menu Tersimpan</h3>
+    {{-- Daftar menu tersimpan --}}
+    <section class="panel overflow-hidden">
+        <div class="flex flex-col justify-between gap-2 border-b border-sajihangat-border px-5 py-5 sm:flex-row sm:items-center sm:px-7">
+            <div>
+                <h2 class="text-lg font-extrabold text-sajihangat-dark">
+                    Daftar Menu Tersimpan
+                </h2>
+                <p class="mt-1 text-sm text-sajihangat-muted">
+                    Menu harian yang sudah disimpan beserta status dan sisa porsinya.
+                </p>
+            </div>
 
-        <div class="table-wrap">
-            <table>
-                <thead>
+            <span class="w-fit rounded-full bg-[#F8EBDD] px-3 py-1 text-xs font-bold text-sajihangat-primary">
+                {{ $menus->total() }} menu
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[650px] border-collapse text-left text-sm">
+                <thead class="bg-[#FAF8F4] text-[11px] uppercase tracking-wider text-sajihangat-muted">
                     <tr>
-                        <th>Tanggal</th>
-                        <th>Status</th>
-                        <th>Daftar Makanan</th>
+                        <th class="px-5 py-4 font-extrabold sm:px-7">Tanggal</th>
+                        <th class="px-5 py-4 font-extrabold">Status</th>
+                        <th class="px-5 py-4 font-extrabold sm:px-7">Daftar Makanan</th>
                     </tr>
                 </thead>
 
-                <tbody>
+                <tbody class="divide-y divide-sajihangat-border">
                     @forelse ($menus as $menu)
-                        <tr>
-                            <td>
+                        <tr class="align-top transition hover:bg-[#FFFCF8]">
+                            <td class="whitespace-nowrap px-5 py-5 font-semibold text-sajihangat-dark sm:px-7">
                                 {{ $menu->menu_date->format('d/m/Y') }}
                             </td>
 
-                            <td>
-                                <span class="status {{ $menu->status }}">
+                            <td class="px-5 py-5">
+                                <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold
+                                    {{ $menu->status === 'active'
+                                        ? 'bg-[#E4F5E9] text-[#27834B]'
+                                        : 'bg-[#FFF2D6] text-[#946200]' }}">
                                     {{ ucfirst($menu->status) }}
                                 </span>
                             </td>
 
-                            <td>
-                                @forelse ($menu->items as $item)
-                                    <div>
-                                        {{ $item->product->name ?? 'Produk dihapus' }}
-                                        —
-                                        {{ number_format(
-                                            $item->product->price ?? 0,
-                                            0,
-                                            ',',
-                                            '.'
-                                        ) }}
-                                        / porsi
-                                        (tersisa {{ $item->remaining_portions }})
-                                    </div>
-                                @empty
-                                    <span class="muted">Belum ada item</span>
-                                @endforelse
+                            <td class="px-5 py-5 sm:px-7">
+                                <div class="space-y-3">
+                                    @forelse ($menu->items as $item)
+                                        <div class="flex flex-col justify-between gap-1 sm:flex-row sm:gap-4">
+                                            <span class="font-medium text-sajihangat-dark">
+                                                {{ $item->product->name ?? 'Produk dihapus' }}
+                                            </span>
+
+                                            <span class="whitespace-nowrap text-xs text-sajihangat-muted">
+                                                Rp{{ number_format($item->product->price ?? 0, 0, ',', '.') }}
+                                                / porsi
+                                                <span class="ml-1 font-semibold text-sajihangat-dark">
+                                                    (tersisa {{ $item->remaining_portions }})
+                                                </span>
+                                            </span>
+                                        </div>
+                                    @empty
+                                        <span class="text-sm text-sajihangat-muted">
+                                            Belum ada item
+                                        </span>
+                                    @endforelse
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="3" class="empty">
+                            <td colspan="3" class="px-5 py-12 text-center text-sm text-sajihangat-muted">
                                 Belum ada menu yang tersimpan.
                             </td>
                         </tr>
@@ -431,10 +262,8 @@
             </table>
         </div>
 
-        <div style="margin-top: 20px;">
+        <div class="border-t border-sajihangat-border px-5 py-4 sm:px-7">
             {{ $menus->links() }}
         </div>
     </section>
-</main>
-</body>
-</html>
+@endsection
