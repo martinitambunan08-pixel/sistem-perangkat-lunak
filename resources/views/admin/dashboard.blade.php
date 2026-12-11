@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -206,21 +205,23 @@
                     <span class="ml-auto text-[9px]">Segera</span>
                 </div>
 
-                <div class="nav-item nav-disabled">
-                    <svg xmlns="http://www.w3.org/2000/svg"
-                         width="19" height="19" viewBox="0 0 24 24"
-                         fill="none" stroke="currentColor"
-                         stroke-width="1.8" stroke-linecap="round"
-                         stroke-linejoin="round">
-                        <path d="M21 8a2 2 0 0 0-2-2h-3"/>
-                        <path d="M3 8a2 2 0 0 1 2-2h3"/>
-                        <path d="M3 8v12h18V8"/>
-                        <path d="M8 6V4a4 4 0 0 1 8 0v2"/>
-                        <path d="M3 12h18"/>
-                    </svg>
-                    Menu Harian
-                    <span class="ml-auto text-[9px]">Segera</span>
-                </div>
+                
+<a href="{{ route('admin.daily-menus.index') }}"
+   class="nav-item {{ request()->routeIs('admin.daily-menus.*') ? 'nav-active' : '' }}">
+    <svg xmlns="http://www.w3.org/2000/svg"
+         width="19" height="19" viewBox="0 0 24 24"
+         fill="none" stroke="currentColor"
+         stroke-width="1.8" stroke-linecap="round"
+         stroke-linejoin="round">
+        <path d="M21 8a2 2 0 0 0-2-2h-3"/>
+        <path d="M3 8a2 2 0 0 1 2-2h3"/>
+        <path d="M3 8v12h18V8"/>
+        <path d="M8 6V4a4 4 0 0 1 8 0v2"/>
+        <path d="M3 12h18"/>
+    </svg>
+    Menu Harian
+</a>
+
 
                 <div class="nav-item nav-disabled">
                     <svg xmlns="http://www.w3.org/2000/svg"
