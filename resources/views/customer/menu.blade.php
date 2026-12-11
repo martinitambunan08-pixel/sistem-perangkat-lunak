@@ -9,12 +9,14 @@
 
     <style>
         :root {
-            --primary: #c9360b;
-            --primary-dark: #a92b08;
-            --cream: #ecdfcb;
-            --background: #faf7f4;
-            --text: #292522;
-            --muted: #78665c;
+            --primary: #BD360D;
+            --primary-dark: #9E2C0B;
+            --cream: #FFFFFF;
+            --background: #FAF8F4;
+            --text: #30251F;
+            --muted: #88796E;
+            --border: #EDE3D6;
+            --green: #27834B;
         }
 
         * {
@@ -215,15 +217,17 @@
             min-width: 0;
             display: flex;
             flex-direction: column;
-            padding: 12px;
+            padding: 14px;
+            border: 1px solid var(--border);
             border-radius: 14px;
             background: var(--cream);
+            box-shadow: 0 2px 8px #30251F08;
             transition: transform 0.2s, box-shadow 0.2s;
         }
 
         .food-card:hover {
             transform: translateY(-3px);
-            box-shadow: 0 7px 18px #00000012;
+            box-shadow: 0 8px 22px #30251F12;
         }
 
         .food-photo {
@@ -474,7 +478,7 @@
 
             <div class="brand-text">
                 <h1>SajiHangat</h1>
-                <p>Portal Manajemen Mesin</p>
+                <p>Menu Makanan Siap Saji</p>
             </div>
         </a>
 
@@ -581,7 +585,7 @@
     data-machine-id="{{ $machine?->id ?? '' }}"
     {{ $item->remaining_portions < 1 || !$slot || !$machine ? 'disabled' : '' }}
 >
-    ♧ &nbsp; Pesan
+    🛒 &nbsp; Pesan
 </button>
 
 
