@@ -3,33 +3,44 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Payment;
-use App\Models\Order;
 use App\Models\MachineSlot;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Payment;
+use App\Models\ProductInventory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class PaymentController extends Controller
 {
-    // POST /api/v1/payments/simulate (Simulasi Pembayaran)
+    // POST /api/v1/payments/simulate
     public function simulate(Request $request)
     {
         $validated = $request->validate([
-            'order_id' => 'required|integer|exists:orders,id',
-            'status' => 'required|string|in:success,failed',
+            'order_id' => ['required', 'integer', 'exists:orders,id'],
+            'status' => ['required', 'string', 'in:success,failed'],
         ]);
 
-        $order = Order::findOrFail($validated['order_id']);
+        return DB::transaction(function () use ($validated) {
+            $order = Order::whereKey($validated['order_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($order->status === 'completed') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pesanan sudah selesai dan tidak dapat dibayar ulang.',
-            ], 422);
-        }
+            if ($order->status === 'completed') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pesanan sudah selesai dan tidak dapat dibayar ulang.',
+                ], 422);
+            }
 
-        $payment = DB::transaction(function () use ($order, $validated) {
+            if ($order->status === 'paid') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pesanan sudah dibayar.',
+                ], 422);
+            }
+
             $isSuccessful = $validated['status'] === 'success';
 
             $payment = Payment::create([
@@ -46,29 +57,30 @@ class PaymentController extends Controller
                 $order->save();
             }
 
-            return $payment;
+            return response()->json([
+                'success' => true,
+                'message' => $isSuccessful
+                    ? 'Simulasi pembayaran berhasil.'
+                    : 'Simulasi pembayaran gagal.',
+                'data' => $payment,
+            ], 201);
         });
-
-        return response()->json([
-            'success' => true,
-            'message' => $validated['status'] === 'success'
-                ? 'Simulasi pembayaran berhasil.'
-                : 'Simulasi pembayaran gagal.',
-            'data' => $payment,
-        ], 201);
     }
 
     // POST /api/v1/payments/{id}/confirm-dispense
     public function confirmDispense(Request $request, $id)
     {
         $validated = $request->validate([
-            'machine_id' => 'required|integer',
-            'slot_number' => 'required|string',
-            'quantity' => 'required|integer|min:1',
+            'machine_id' => ['required', 'integer', 'exists:machines,id'],
+            'slot_number' => ['required', 'string'],
+            'quantity' => ['required', 'integer', 'min:1'],
         ]);
 
         return DB::transaction(function () use ($id, $validated) {
-            $payment = Payment::with('order')->find($id);
+            // 1. Kunci pembayaran agar tidak diproses bersamaan.
+            $payment = Payment::whereKey($id)
+                ->lockForUpdate()
+                ->first();
 
             if (!$payment) {
                 return response()->json([
@@ -84,67 +96,161 @@ class PaymentController extends Controller
                 ], 422);
             }
 
-            if (!$payment->order) {
+            // 2. Kunci pesanan.
+            $order = Order::whereKey($payment->order_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$order) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Pesanan tidak ditemukan.',
                 ], 404);
             }
 
-            if ($payment->order->status === 'completed') {
+            if ($order->status === 'completed') {
                 return response()->json([
                     'success' => false,
                     'message' => 'Pesanan sudah selesai diproses.',
                 ], 422);
             }
 
-            // Cari slot secara fleksibel berdasarkan nomor slot atau ID slot
-            $slot = MachineSlot::where('machine_id', $validated['machine_id'])
-                ->where(function ($query) use ($validated) {
-                    $query->where('slot_number', $validated['slot_number'])
-                          ->orWhere('id', $validated['slot_number']);
-                })
-                ->lockForUpdate()
-                ->first();
-
-            // Jika tetap tidak ketemu, ambil slot aktif pertama secara otomatis
-            if (!$slot) {
-                $slot = MachineSlot::where('machine_id', $validated['machine_id'])
-                    ->where('status', 'active')
-                    ->first();
+            if ($order->status !== 'paid') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Status pesanan belum siap untuk pengeluaran makanan.',
+                ], 422);
             }
 
+            // 3. Pastikan mesin sesuai dengan pesanan.
+            if ((int) $order->machine_id !== (int) $validated['machine_id']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Mesin tidak sesuai dengan pesanan.',
+                ], 422);
+            }
+
+            // 4. Ambil detail produk yang benar-benar dipesan.
+            $items = OrderItem::where('order_id', $order->id)
+                ->lockForUpdate()
+                ->get();
+
+            // Implementasi ini mendukung satu produk per pesanan.
+            if ($items->count() !== 1) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pesanan harus memiliki tepat satu detail produk.',
+                ], 422);
+            }
+
+            $item = $items->first();
+
+            if ((int) $item->quantity !== (int) $validated['quantity']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Jumlah pengeluaran tidak sesuai dengan jumlah pesanan.',
+                ], 422);
+            }
+
+            // 5. Cari slot yang diminta secara tepat.
+            // Tidak mengambil slot aktif lain sebagai fallback.
+            
+            $slot = MachineSlot::where(
+                'machine_id',
+                $validated['machine_id']
+                )
+                
+                ->where('slot_number', $validated['slot_number'])
+                ->lockForUpdate()
+                ->first();
+                
             if (!$slot) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Slot tidak ditemukan.',
-                ], 404);
+                    'message' => 'Slot yang diminta tidak ditemukan pada mesin ini.',
+                    
+                    ], 404);
+                }
+
+
+            // Pastikan slot berisi produk yang dipesan.
+            if ((int) $slot->product_id !== (int) $item->product_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Produk pada slot tidak sesuai dengan pesanan.',
+                ], 422);
             }
 
-            // Cek stok (gunakan current_stock atau set default aman jika kosong)
-            $availableStock = (int) ($slot->current_stock ?? 10);
-            if ($availableStock < $validated['quantity']) {
+            if ($slot->status !== 'active') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Slot tidak aktif.',
+                ], 422);
+            }
+
+            // 6. Periksa dan kurangi stok slot.
+            $availableStock = (int) $slot->current_stock;
+            $quantity = (int) $validated['quantity'];
+
+            if ($availableStock < $quantity) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Stok makanan tidak mencukupi.',
                 ], 422);
             }
 
-            $slot->current_stock = $availableStock - $validated['quantity'];
+            $slot->current_stock = $availableStock - $quantity;
+
+            if ($slot->current_stock === 0) {
+                $slot->status = 'empty';
+            }
+
             $slot->save();
 
-            $payment->order->status = 'completed';
-            $payment->order->save();
+            // 7. Sinkronkan stok inventaris dengan total stok slot
+            // produk pada mesin yang sama.
+            $totalStock = MachineSlot::where(
+                'machine_id',
+                $validated['machine_id']
+            )
+                ->where('product_id', $item->product_id)
+                ->where('status', '!=', 'disabled')
+                ->sum('current_stock');
+
+            $inventory = ProductInventory::where(
+                'machine_id',
+                $validated['machine_id']
+            )
+                ->where('product_id', $item->product_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$inventory) {
+                $inventory = new ProductInventory();
+                $inventory->machine_id = $validated['machine_id'];
+                $inventory->product_id = $item->product_id;
+            }
+
+            $inventory->quantity = (int) $totalStock;
+            $inventory->save();
+
+            // 8. Tandai pesanan selesai setelah stok berhasil diperbarui.
+            $order->status = 'completed';
+            $order->save();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Konfirmasi pengeluaran makanan berhasil.',
+                'message' => 'Pengeluaran makanan berhasil dan stok telah disinkronkan.',
                 'data' => [
                     'payment_id' => $payment->id,
-                    'order_id' => $payment->order->id,
+                    'order_id' => $order->id,
+                    'machine_id' => $slot->machine_id,
+                    'product_id' => $slot->product_id,
                     'slot_number' => $slot->slot_number,
-                    'remaining_current_stock' => $slot->current_stock,
-                    'order_status' => $payment->order->status,
+                    'quantity_dispensed' => $quantity,
+                    'remaining_current_stock' => (int) $slot->current_stock,
+                    'inventory_quantity' => (int) $inventory->quantity,
+                    'order_status' => $order->status,
                 ],
             ]);
         });

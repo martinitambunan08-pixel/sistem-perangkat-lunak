@@ -142,11 +142,14 @@
 
                             $activeSlots = $slots->where('status', '!=', 'disabled');
                             $freeCapacity = (int) $activeSlots->sum(
-                                fn ($slot) => max(0, (int) $slot->capacity - (int) $slot->current_qty)
+                                fn ($slot) => max(
+                                    0,
+                                    (int) $slot->capacity - (int) $slot->current_stock
+                                )
                             );
 
                             $slotLabel = $slots
-                                ->map(fn ($slot) => $slot->slot_code . ' (' . $slot->current_qty . '/' . $slot->capacity . ')')
+                                ->map(fn ($slot) => $slot->slot_number . ' (' . $slot->current_stock . '/' . $slot->capacity . ')')
                                 ->implode(', ');
 
                             $restockData = [

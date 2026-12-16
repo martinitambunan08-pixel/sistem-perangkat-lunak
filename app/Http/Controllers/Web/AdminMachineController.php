@@ -22,9 +22,9 @@ class AdminMachineController extends Controller
 
     public function index()
     {
-        $slotStockColumn = Schema::hasColumn('machine_slots', 'current_qty')
-            ? 'current_qty'
-            : (Schema::hasColumn('machine_slots', 'current_stock') ? 'current_stock' : null);
+        $slotStockColumn = Schema::hasColumn('machine_slots', 'current_stock')
+            ? 'current_stock'
+            : null;
 
         $machineQuery = Machine::query()
             ->withCount('slots')
@@ -44,9 +44,10 @@ class AdminMachineController extends Controller
             'inactive'  => $machines->where('status', 'inactive')->count(),
             'slots'     => $machines->sum('slots_count'),
             'low_stock' => $slotStockColumn !== null
-                ? MachineSlot::where($slotStockColumn, '<=', 2)
-                    ->where('status', '!=', 'disabled')
-                    ->count()
+                ? MachineSlot::where($slotStockColumn, '>', 0)
+                    ->where($slotStockColumn, '<=', 2)
+                   ->where('status', '!=', 'disabled')
+                   ->count()
                 : 0,
         ];
 
@@ -71,10 +72,14 @@ class AdminMachineController extends Controller
 
         $stats = [
             'slots'    => $machine->slots->count(),
-            'stock'    => $machine->slots->sum('current_qty'),
+            'stock' => $machine->slots->sum('current_stock'),
             'capacity' => $machine->slots->sum('capacity'),
             'low'      => $machine->slots
-                ->filter(fn ($slot) => $slot->current_qty <= 2 && $slot->status !== 'disabled')
+                ->filter(fn ($slot) =>
+                (int) $slot->current_stock > 0
+                && (int) $slot->current_stock <= 2
+                && $slot->status !== 'disabled'
+                )
                 ->count(),
         ];
 
@@ -172,57 +177,84 @@ class AdminMachineController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validateSlot(Request $request, Machine $machine, ?MachineSlot $slot = null): array
-    {
+
+
+    private function validateSlot(Request $request,Machine $machine,?MachineSlot $slot = null): array {
         $validated = $request->validate([
-            'product_id' => ['required', 'integer', 'exists:products,id'],
-            'slot_code'  => [
-                'required',
-                'string',
-                'max:20',
-                Rule::unique('machine_slots', 'slot_code')
-                    ->where(fn ($query) => $query->where('machine_id', $machine->id))
-                    ->ignore($slot?->id),
-            ],
-            'capacity'    => ['required', 'integer', 'min:1', 'max:1000'],
-            'current_qty' => ['required', 'integer', 'min:0'],
-            'hold_qty'    => ['nullable', 'integer', 'min:0'],
-            'status'      => ['required', Rule::in(self::SLOT_STATUSES)],
+            'product_id' => [
+            'required',
+            'integer',
+            'exists:products,id',
+        ],
+        'slot_number' => [
+            'required',
+            'string',
+            'max:20',
+            Rule::unique('machine_slots', 'slot_number')
+                ->where(fn ($query) =>
+                    $query->where('machine_id', $machine->id)
+                )
+                ->ignore($slot?->id),
+        ],
+        'capacity' => [
+            'required',
+            'integer',
+            'min:1',
+            'max:1000',
+        ],
+        'current_stock' => [
+            'required',
+            'integer',
+            'min:0',
+        ],
+        'status' => [
+            'required',
+            Rule::in(self::SLOT_STATUSES),
+        ],
+    ]);
+
+    if (
+        (int) $validated['current_stock']
+        > (int) $validated['capacity']
+    ) {
+        throw ValidationException::withMessages([
+            'current_stock' =>
+                'Jumlah stok tidak boleh melebihi kapasitas slot.',
         ]);
-
-        if ((int) $validated['current_qty'] > (int) $validated['capacity']) {
-            throw ValidationException::withMessages([
-                'current_qty' => 'Jumlah stok tidak boleh melebihi kapasitas slot.',
-            ]);
-        }
-
-        $validated['hold_qty'] = (int) ($validated['hold_qty'] ?? 0);
-
-        return $validated;
     }
 
-    /**
-     * Slot menjadi sumber kebenaran stok, inventory dihitung ulang dari total slot.
-     */
-    private function syncInventory(int $machineId, int $productId): void
-    {
-        $slots = MachineSlot::where('machine_id', $machineId)
-            ->where('product_id', $productId)
-            ->get();
+    return $validated;
+}
 
-        $inventory = ProductInventory::firstOrNew([
-            'machine_id' => $machineId,
-            'product_id' => $productId,
-        ]);
+    
+/**
+ * Slot yang tidak disabled menjadi sumber kebenaran stok.
+ * Inventory dihitung ulang dari total stok slot.
+ */
 
-        if (! $inventory->exists) {
-            $inventory->minimum_stock = 2;
-            $inventory->maximum_stock = max(10, $slots->sum('capacity'));
-        }
+private function syncInventory(int $machineId, int $productId): void
+{
+    $slots = MachineSlot::where('machine_id', $machineId)
+        ->where('product_id', $productId)
+        ->where('status', '!=', 'disabled')
+        ->get();
 
-        $inventory->quantity = (int) $slots->sum('current_qty');
-        $inventory->save();
+    $inventory = ProductInventory::firstOrNew([
+        'machine_id' => $machineId,
+        'product_id' => $productId,
+    ]);
+
+    if (! $inventory->exists) {
+        $inventory->minimum_stock = 2;
+        $inventory->maximum_stock = max(
+            10,
+            (int) $slots->sum('capacity')
+        );
     }
+
+    $inventory->quantity = (int) $slots->sum('current_stock');
+    $inventory->save();
+}
 
     /**
      * @param  \Illuminate\Support\Collection<int, int|string>  $machineIds

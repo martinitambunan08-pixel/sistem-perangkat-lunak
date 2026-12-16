@@ -10,10 +10,9 @@ class MachineSlot extends Model
     protected $fillable = [
         'machine_id',
         'product_id',
-        'slot_code',
+        'slot_number',
         'capacity',
-        'current_qty',
-        'hold_qty',
+        'current_stock',
         'status',
     ];
 

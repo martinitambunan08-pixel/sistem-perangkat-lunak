@@ -49,50 +49,34 @@ class OrderController extends Controller
     }
 
    
+
 public function store(Request $request)
 {
     $validated = $request->validate([
-        'customer_id'  => ['nullable', 'exists:customers,id'],
-        'machine_id'   => ['required', 'exists:machines,id'],
-        'slot_code'    => ['required', 'string'],
-        'quantity'     => ['required', 'integer', 'min:1'],
-        'total_price'  => ['required', 'numeric', 'min:0'],
-        'status'       => ['nullable', 'string'],
+        'customer_id' => ['nullable', 'exists:customers,id'],
+        'machine_id' => ['required', 'exists:machines,id'],
+        'slot_code' => ['required', 'string'],
+        'quantity' => ['required', 'integer', 'min:1'],
+        'total_price' => ['required', 'numeric', 'min:0'],
+        'status' => ['nullable', 'string'],
         'order_number' => ['nullable', 'string'],
     ]);
 
     return DB::transaction(function () use ($validated) {
 
-        // 1. Cari slot mesin dan kunci agar tidak diproses
-        // bersamaan oleh transaksi lain.
+        // 1. Cari slot berdasarkan nomor slot yang dipilih customer.
         $slot = MachineSlot::where(
             'machine_id',
             $validated['machine_id']
         )
-            ->where(function ($query) use ($validated) {
-                $query->where(
-                    'slot_number',
-                    $validated['slot_code']
-                )->orWhere('id', $validated['slot_code']);
-            })
+            ->where('slot_number', $validated['slot_code'])
             ->lockForUpdate()
             ->first();
 
         if (!$slot) {
-            $slot = MachineSlot::where(
-                'machine_id',
-                $validated['machine_id']
-            )
-                ->where('status', 'active')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->first();
-        }
-
-        if (!$slot) {
             return response()->json([
                 'success' => false,
-                'message' => 'Slot mesin tidak ditemukan.',
+                'message' => 'Slot yang dipilih tidak ditemukan pada mesin ini.',
             ], 404);
         }
 
@@ -103,7 +87,7 @@ public function store(Request $request)
             ], 400);
         }
 
-        // 2. Periksa produk.
+        // 2. Pastikan produk tersedia.
         $product = Product::find($slot->product_id);
 
         if (!$product || !$product->is_available) {
@@ -113,8 +97,18 @@ public function store(Request $request)
             ], 400);
         }
 
-        // 3. Cari menu aktif terdekat yang berlaku hari ini
-        // atau di masa mendatang.
+        $quantity = (int) $validated['quantity'];
+
+        // 3. Periksa stok pada slot yang benar-benar dipilih.
+        if ((int) $slot->current_stock < $quantity) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Stok pada slot yang dipilih tidak mencukupi.',
+                'available_qty' => (int) $slot->current_stock,
+            ], 422);
+        }
+
+        // 4. Cari menu aktif yang berlaku hari ini atau setelahnya.
         $dailyMenu = DailyMenu::where('status', 'active')
             ->whereDate('menu_date', '>=', today())
             ->orderBy('menu_date')
@@ -127,8 +121,7 @@ public function store(Request $request)
             ], 422);
         }
 
-        // 4. Kunci porsi menu agar dua pesanan tidak
-        // menggunakan porsi yang sama.
+        // 5. Kunci dan periksa porsi menu.
         $menuItem = DailyMenuItem::where(
             'daily_menu_id',
             $dailyMenu->id
@@ -144,7 +137,7 @@ public function store(Request $request)
             ], 422);
         }
 
-        if ($menuItem->remaining_portions < $validated['quantity']) {
+        if ((int) $menuItem->remaining_portions < $quantity) {
             return response()->json([
                 'success' => false,
                 'message' => 'Porsi menu harian tidak mencukupi.',
@@ -152,30 +145,8 @@ public function store(Request $request)
             ], 422);
         }
 
-        // 5. Periksa stok produk pada mesin.
-        $inventory = \App\Models\ProductInventory::where(
-            'machine_id',
-            $validated['machine_id']
-        )
-            ->where('product_id', $product->id)
-            ->lockForUpdate()
-            ->first();
-
-        $availableQty = $inventory
-            ? (int) $inventory->quantity
-            : (int) ($slot->current_stock ?? 10);
-
-        if ($availableQty < $validated['quantity']) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Stok mesin tidak mencukupi.',
-                'available_qty' => $availableQty,
-            ], 422);
-        }
-
         // 6. Pastikan harga sesuai dengan database.
-        $expectedTotal = (float) $product->price
-            * (int) $validated['quantity'];
+        $expectedTotal = (float) $product->price * $quantity;
 
         if (abs($expectedTotal - (float) $validated['total_price']) > 0.001) {
             return response()->json([
@@ -185,13 +156,10 @@ public function store(Request $request)
             ], 422);
         }
 
-        // 7. Cadangkan porsi menu.
-        $menuItem->decrement(
-            'remaining_portions',
-            (int) $validated['quantity']
-        );
+        // 7. Cadangkan porsi menu, bukan stok fisik slot.
+        $menuItem->decrement('remaining_portions', $quantity);
 
-        // 8. Buat order.
+        // 8. Buat pesanan.
         $order = Order::create([
             'customer_id' => $validated['customer_id'] ?? 1,
             'machine_id' => $validated['machine_id'],
@@ -201,10 +169,10 @@ public function store(Request $request)
             'status' => $validated['status'] ?? 'pending',
         ]);
 
-        // 9. Buat item pesanan.
+        // 9. Simpan satu item pesanan.
         $order->orderItems()->create([
             'product_id' => $product->id,
-            'quantity' => $validated['quantity'],
+            'quantity' => $quantity,
             'price' => $product->price,
             'subtotal' => $expectedTotal,
         ]);
@@ -224,6 +192,7 @@ public function store(Request $request)
         ], 201);
     });
 }
+
 
     public function update(Request $request, Order $order)
     {

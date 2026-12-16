@@ -77,7 +77,7 @@ class AdminInventoryController extends Controller
             }
 
             $freeCapacity = (int) $slots->sum(
-                fn ($slot) => max(0, (int) $slot->capacity - (int) $slot->current_qty)
+                fn ($slot) => max(0, (int) $slot->capacity - (int) $slot->current_stock)
             );
 
             if ((int) $validated['quantity'] > $freeCapacity) {
@@ -93,16 +93,16 @@ class AdminInventoryController extends Controller
                     break;
                 }
 
-                $space = max(0, (int) $slot->capacity - (int) $slot->current_qty);
+                $space = max(0, (int) $slot->capacity - (int) $slot->current_stock);
                 $addition = min($space, $remaining);
 
                 if ($addition <= 0) {
                     continue;
                 }
 
-                $slot->current_qty = (int) $slot->current_qty + $addition;
+                $slot->current_stock = (int) $slot->current_stock + $addition;
 
-                if ($slot->current_qty > 0 && $slot->status === 'empty') {
+                if ($slot->current_stock > 0 && $slot->status === 'empty') {
                     $slot->status = 'active';
                 }
 
@@ -111,7 +111,7 @@ class AdminInventoryController extends Controller
             }
 
             $inventory->update([
-                'quantity'         => (int) $slots->sum('current_qty'),
+                'quantity'         => (int) $slots->sum('current_stock'),
                 'last_restocked_at' => now(),
             ]);
         });

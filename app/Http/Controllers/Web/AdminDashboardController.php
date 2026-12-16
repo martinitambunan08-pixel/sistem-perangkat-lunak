@@ -47,15 +47,23 @@ class AdminDashboardController extends Controller
                 ->sum('amount')
             : 0;
 
-        $lowStockSlots = 0;
+            $lowStockSlots = 0;
+            $emptyStockSlots = 0;
 
-        if (Schema::hasTable('machine_slots') && $slotStockColumn !== null) {
-            $lowStockSlots = MachineSlot::where($slotStockColumn, '<=', 2)
+            if ($slotStockColumn !== null) {
+                $lowStockSlots = MachineSlot::where($slotStockColumn, '>', 0)
+                ->where($slotStockColumn, '<=', 2)
                 ->where('status', '!=', 'disabled')
                 ->count();
-        } elseif (Schema::hasTable('product_inventories')) {
-            $lowStockSlots = ProductInventory::where('quantity', '<=', 2)->count();
-        }
+
+                $emptyStockSlots = MachineSlot::where($slotStockColumn, '<=', 0)
+                ->where('status', '!=', 'disabled')
+                ->count();
+                } elseif (Schema::hasTable('product_inventories')) {
+                     $lowStockSlots = ProductInventory::where('quantity', '>', 0)
+                     ->where('quantity', '<=', 2)
+                     ->count();
+                }
 
         $latestTelemetry = Schema::hasTable('telemetry_data') && $machines->isNotEmpty()
             ? TelemetryData::whereIn('machine_id', $machines->pluck('id'))
@@ -73,6 +81,7 @@ class AdminDashboardController extends Controller
                 'today_orders'    => $todayOrders,
                 'today_revenue'   => $todayRevenue,
                 'low_stock_slots' => $lowStockSlots,
+                'empty_stock_slots' => $emptyStockSlots,
             ],
             'machines'        => $machines,
             'latestTelemetry' => $latestTelemetry,

@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+ @extends('layouts.admin')
 
 @section('title', $machine->name . ' | SajiHangat')
 
@@ -53,10 +53,12 @@
                 Kembali
             </a>
 
-            <button type="button"
-                    class="btn-secondary"
-                    data-machine="{{ json_encode($machineData) }}"
-                    onclick="openMachineModal(JSON.parse(this.dataset.machine))">
+            <button
+                type="button"
+                class="btn-secondary"
+                data-machine="{{ json_encode($machineData) }}"
+                onclick="openMachineModal(JSON.parse(this.dataset.machine))"
+            >
                 Edit Mesin
             </button>
 
@@ -71,10 +73,11 @@
 
     <div class="mb-8 grid grid-cols-1 gap-5 lg:grid-cols-3">
 
-        <!-- Info mesin -->
+        <!-- Informasi mesin -->
         <section class="panel p-6 lg:col-span-2">
             <div class="mb-5 flex items-center justify-between gap-3">
                 <h3 class="text-base font-extrabold">Informasi Mesin</h3>
+
                 <span class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-bold {{ $badge }}">
                     <span class="h-2 w-2 rounded-full {{ $dot }}"></span>
                     {{ ucfirst($machine->status) }}
@@ -120,6 +123,7 @@
         <section class="panel p-6">
             <div class="mb-5 flex items-center justify-between gap-3">
                 <h3 class="text-base font-extrabold">Telemetri Terakhir</h3>
+
                 <span class="rounded-full bg-[#FFF4EA] px-2.5 py-1 text-[10px] font-bold text-sajihangat-primary">
                     60–65°C
                 </span>
@@ -127,6 +131,7 @@
 
             @if ($telemetry)
                 <p class="text-[10px] font-bold uppercase tracking-wider text-sajihangat-muted">Suhu</p>
+
                 <p class="mt-1 text-3xl font-extrabold text-sajihangat-primary">
                     {{ $telemetry->temperature !== null ? number_format((float) $telemetry->temperature, 1, ',', '.') . ' °C' : '—' }}
                 </p>
@@ -172,7 +177,7 @@
 
     </div>
 
-    <!-- Slot -->
+    <!-- Slot mesin -->
     <section class="panel mb-8 overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-sajihangat-border px-5 py-5 sm:px-6">
             <div>
@@ -191,10 +196,9 @@
             <table class="w-full min-w-[720px] text-left text-sm">
                 <thead class="bg-[#FCF8F2] text-[10px] uppercase tracking-wider text-sajihangat-muted">
                     <tr>
-                        <th class="px-6 py-4 font-extrabold">Kode</th>
+                        <th class="px-6 py-4 font-extrabold">Nomor Slot</th>
                         <th class="px-6 py-4 font-extrabold">Produk</th>
                         <th class="px-6 py-4 font-extrabold">Stok</th>
-                        <th class="px-6 py-4 font-extrabold">Hold</th>
                         <th class="px-6 py-4 font-extrabold">Status</th>
                         <th class="px-6 py-4 text-right font-extrabold">Aksi</th>
                     </tr>
@@ -204,33 +208,36 @@
                     @forelse ($machine->slots as $slot)
                         @php
                             $slotBadge = match ($slot->status) {
-                                'active'   => 'bg-[#E7F7EC] text-[#27834B]',
-                                'empty'    => 'bg-[#FFF5D9] text-[#A66B00]',
-                                default    => 'bg-[#F3F4F6] text-[#6B7280]',
+                                'active' => 'bg-[#E7F7EC] text-[#27834B]',
+                                'empty' => 'bg-[#FFF5D9] text-[#A66B00]',
+                                default => 'bg-[#F3F4F6] text-[#6B7280]',
                             };
 
-                            $isLow = (int) $slot->current_qty <= 2 && $slot->status !== 'disabled';
+                            $isLow = (int) $slot->current_stock > 0
+                                && (int) $slot->current_stock <= 2
+                                && $slot->status !== 'disabled';
 
                             $slotData = [
-                                'product_id'  => $slot->product_id,
-                                'slot_code'   => $slot->slot_code,
-                                'capacity'    => $slot->capacity,
-                                'current_qty' => $slot->current_qty,
-                                'hold_qty'    => $slot->hold_qty,
-                                'status'      => $slot->status,
-                                'update_url'  => route('admin.machines.slots.update', [$machine, $slot]),
+                                'product_id' => $slot->product_id,
+                                'slot_number' => $slot->slot_number,
+                                'capacity' => $slot->capacity,
+                                'current_stock' => $slot->current_stock,
+                                'status' => $slot->status,
+                                'update_url' => route('admin.machines.slots.update', [$machine, $slot]),
                             ];
                         @endphp
 
                         <tr class="transition hover:bg-[#FFFCF8]">
                             <td class="px-6 py-4">
                                 <span class="inline-flex min-w-[44px] items-center justify-center rounded-lg bg-[#FFF0E5] px-2.5 py-1.5 text-xs font-extrabold text-sajihangat-primary">
-                                    {{ $slot->slot_code }}
+                                    {{ $slot->slot_number }}
                                 </span>
                             </td>
 
                             <td class="px-6 py-4">
-                                <p class="font-bold">{{ $slot->product->name ?? 'Produk tidak ditemukan' }}</p>
+                                <p class="font-bold">
+                                    {{ $slot->product->name ?? 'Produk tidak ditemukan' }}
+                                </p>
                                 <p class="mt-1 text-[10px] text-sajihangat-muted">
                                     {{ $slot->product->category->name ?? '—' }}
                                 </p>
@@ -238,12 +245,8 @@
 
                             <td class="px-6 py-4">
                                 <span class="text-xs font-extrabold {{ $isLow ? 'text-[#B77908]' : 'text-sajihangat-dark' }}">
-                                    {{ $slot->current_qty }} / {{ $slot->capacity }}
+                                    {{ $slot->current_stock }} / {{ $slot->capacity }}
                                 </span>
-                            </td>
-
-                            <td class="px-6 py-4 text-xs font-semibold text-sajihangat-muted">
-                                {{ $slot->hold_qty }}
                             </td>
 
                             <td class="px-6 py-4">
@@ -254,18 +257,23 @@
 
                             <td class="px-6 py-4">
                                 <div class="flex items-center justify-end gap-2">
-                                    <button type="button"
-                                            class="btn-secondary !px-3 !py-2 !text-xs"
-                                            data-slot="{{ json_encode($slotData) }}"
-                                            onclick="openSlotModal(JSON.parse(this.dataset.slot))">
+                                    <button
+                                        type="button"
+                                        class="btn-secondary !px-3 !py-2 !text-xs"
+                                        data-slot="{{ json_encode($slotData) }}"
+                                        onclick="openSlotModal(JSON.parse(this.dataset.slot))"
+                                    >
                                         Edit
                                     </button>
 
-                                    <form method="POST"
-                                          action="{{ route('admin.machines.slots.destroy', [$machine, $slot]) }}"
-                                          onsubmit="return confirm('Hapus slot {{ $slot->slot_code }}? Stok inventory akan dihitung ulang.');">
+                                    <form
+                                        method="POST"
+                                        action="{{ route('admin.machines.slots.destroy', [$machine, $slot]) }}"
+                                        onsubmit="return confirm('Hapus slot {{ $slot->slot_number }}? Stok inventory akan dihitung ulang.');"
+                                    >
                                         @csrf
                                         @method('DELETE')
+
                                         <button type="submit" class="btn-danger !px-3 !py-2 !text-xs">
                                             Hapus
                                         </button>
@@ -275,7 +283,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-12 text-center">
+                            <td colspan="5" class="px-6 py-12 text-center">
                                 <p class="text-sm font-bold">Belum ada slot</p>
                                 <p class="mt-1 text-xs text-sajihangat-muted">
                                     Tambahkan slot dan pilih produk untuk mulai mengisi stok mesin.
@@ -301,14 +309,19 @@
                     <div class="flex items-start justify-between gap-3 px-5 py-3.5">
                         <div>
                             <p class="text-xs font-bold">{{ ucfirst($log->status) }}</p>
-                            <p class="mt-1 text-[11px] text-sajihangat-muted">{{ $log->description ?: 'Tanpa keterangan' }}</p>
+                            <p class="mt-1 text-[11px] text-sajihangat-muted">
+                                {{ $log->description ?: 'Tanpa keterangan' }}
+                            </p>
                         </div>
+
                         <span class="shrink-0 text-[10px] font-semibold text-sajihangat-muted">
                             {{ $log->started_at ? $log->started_at->format('d M Y H:i') : $log->created_at->format('d M Y H:i') }}
                         </span>
                     </div>
                 @empty
-                    <p class="px-5 py-8 text-center text-xs text-sajihangat-muted">Belum ada riwayat status.</p>
+                    <p class="px-5 py-8 text-center text-xs text-sajihangat-muted">
+                        Belum ada riwayat status.
+                    </p>
                 @endforelse
             </div>
         </section>
@@ -327,12 +340,15 @@
                                 {{ ucfirst($log->type) }} · {{ str_replace('_', ' ', ucfirst($log->status)) }}
                             </p>
                         </div>
+
                         <span class="shrink-0 text-[10px] font-semibold text-sajihangat-muted">
                             {{ $log->started_at ? $log->started_at->format('d M Y H:i') : $log->created_at->format('d M Y H:i') }}
                         </span>
                     </div>
                 @empty
-                    <p class="px-5 py-8 text-center text-xs text-sajihangat-muted">Belum ada riwayat maintenance.</p>
+                    <p class="px-5 py-8 text-center text-xs text-sajihangat-muted">
+                        Belum ada riwayat maintenance.
+                    </p>
                 @endforelse
             </div>
         </section>
