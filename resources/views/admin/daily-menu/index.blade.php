@@ -3,7 +3,6 @@
 @section('title', 'Menu Harian | SajiHangat')
 
 @section('content')
-
     <header class="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
             <div class="mb-2 flex items-center gap-2 text-xs font-semibold text-sajihangat-muted">
@@ -29,7 +28,7 @@
         </button>
     </header>
 
-    <!-- Statistik -->
+    {{-- Statistik --}}
     <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article class="panel p-5">
             <p class="text-xs font-semibold text-sajihangat-muted">Total Menu</p>
@@ -51,17 +50,21 @@
 
         <article class="panel p-5">
             <p class="text-xs font-semibold text-sajihangat-muted">Porsi Tersisa</p>
-            <p class="mt-2 text-3xl font-extrabold tracking-tight text-sajihangat-primary">{{ number_format($stats['portions'], 0, ',', '.') }}</p>
+            <p class="mt-2 text-3xl font-extrabold tracking-tight text-sajihangat-primary">
+                {{ number_format($stats['portions'], 0, ',', '.') }}
+            </p>
             <p class="mt-2 text-xs text-sajihangat-muted">Akumulasi seluruh menu</p>
         </article>
     </section>
 
-    <!-- Filter -->
+    {{-- Filter --}}
     <section class="panel mb-6 p-5">
-        <form method="GET" action="{{ route('admin.daily-menu.index') }}" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <form method="GET" action="{{ route('admin.daily-menu.index') }}"
+              class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
                 <label for="filter_month" class="form-label">Bulan</label>
-                <input id="filter_month" type="month" name="month" value="{{ request('month') }}" class="form-input">
+                <input id="filter_month" type="month" name="month"
+                       value="{{ request('month') }}" class="form-input">
             </div>
 
             <div>
@@ -81,12 +84,14 @@
         </form>
     </section>
 
-    <!-- Tabel -->
+    {{-- Tabel menu --}}
     <section class="panel overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-sajihangat-border px-5 py-5 sm:px-6">
             <div>
                 <h3 class="text-base font-extrabold">Daftar Menu</h3>
-                <p class="mt-1 text-xs text-sajihangat-muted">Klik detail untuk mengatur produk dan porsi.</p>
+                <p class="mt-1 text-xs text-sajihangat-muted">
+                    Klik Detail untuk mengatur produk dan porsi.
+                </p>
             </div>
 
             <span class="rounded-full bg-[#FCF8F2] px-3 py-1.5 text-[10px] font-bold text-sajihangat-muted">
@@ -95,7 +100,7 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[900px] text-left text-sm">
+            <table class="w-full min-w-[1100px] text-left text-sm">
                 <thead class="bg-[#FCF8F2] text-[10px] uppercase tracking-wider text-sajihangat-muted">
                     <tr>
                         <th class="px-6 py-4 font-extrabold">Tanggal</th>
@@ -111,15 +116,15 @@
                     @forelse ($menus as $menu)
                         @php
                             $statusBadge = match ($menu->status) {
-                                'active'   => 'bg-[#E7F7EC] text-[#27834B]',
+                                'active' => 'bg-[#E7F7EC] text-[#27834B]',
                                 'archived' => 'bg-[#F3F4F6] text-[#6B7280]',
-                                default    => 'bg-[#FFF5D9] text-[#A66B00]',
+                                default => 'bg-[#FFF5D9] text-[#A66B00]',
                             };
 
                             $statusLabel = match ($menu->status) {
-                                'active'   => 'Aktif',
+                                'active' => 'Aktif',
                                 'archived' => 'Arsip',
-                                default    => 'Draft',
+                                default => 'Draft',
                             };
 
                             $totalPortions = (int) ($menu->items_sum_initial_portions ?? 0);
@@ -139,8 +144,12 @@
                             </td>
 
                             <td class="px-6 py-5">
-                                <span class="text-xs font-bold">{{ number_format($remainingPortions, 0, ',', '.') }}</span>
-                                <span class="text-[10px] text-sajihangat-muted">/ {{ number_format($totalPortions, 0, ',', '.') }} porsi</span>
+                                <span class="text-xs font-bold">
+                                    {{ number_format($remainingPortions, 0, ',', '.') }}
+                                </span>
+                                <span class="text-[10px] text-sajihangat-muted">
+                                    / {{ number_format($totalPortions, 0, ',', '.') }} porsi
+                                </span>
                             </td>
 
                             <td class="px-6 py-5">
@@ -154,32 +163,59 @@
                             </td>
 
                             <td class="px-6 py-5">
-                                <div class="flex items-center justify-end gap-2">
-                                    <a href="{{ route('admin.daily-menu.show', $menu) }}" class="btn-secondary !px-3 !py-2 !text-xs">
+                                <div class="flex flex-wrap items-center justify-end gap-2">
+                                    <a href="{{ route('admin.daily-menu.show', $menu) }}"
+                                       class="btn-secondary !px-3 !py-2 !text-xs">
                                         Detail
                                     </a>
 
                                     @if ($menu->status === 'active')
-                                        <form method="POST" action="{{ route('admin.daily-menu.status', $menu) }}">
+                                        <form method="POST"
+                                              action="{{ route('admin.daily-menu.status', $menu) }}"
+                                              onsubmit="return confirm('Kembalikan menu ini ke Draft?')">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="status" value="draft">
+
+                                            <button type="submit" class="btn-secondary !px-3 !py-2 !text-xs">
+                                                Jadikan Draft
+                                            </button>
+                                        </form>
+
+                                        <form method="POST"
+                                              action="{{ route('admin.daily-menu.status', $menu) }}"
+                                              onsubmit="return confirm('Arsipkan menu ini?')">
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="status" value="archived">
-                                            <button type="submit" class="btn-secondary !px-3 !py-2 !text-xs">Arsipkan</button>
+
+                                            <button type="submit" class="btn-secondary !px-3 !py-2 !text-xs">
+                                                Arsipkan
+                                            </button>
                                         </form>
-                                    @else
-                                        <form method="POST" action="{{ route('admin.daily-menu.status', $menu) }}">
+                                    @elseif ($menu->status === 'draft')
+                                        <form method="POST"
+                                              action="{{ route('admin.daily-menu.status', $menu) }}"
+                                              onsubmit="return confirm('Aktifkan menu ini?')">
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="status" value="active">
-                                            <button type="submit" class="btn-primary !px-3 !py-2 !text-xs">Aktifkan</button>
+
+                                            <button type="submit" class="btn-primary !px-3 !py-2 !text-xs">
+                                                Aktifkan
+                                            </button>
                                         </form>
                                     @endif
 
-                                    <form method="POST" action="{{ route('admin.daily-menu.destroy', $menu) }}"
+                                    <form method="POST"
+                                          action="{{ route('admin.daily-menu.destroy', $menu) }}"
                                           onsubmit="return confirm('Hapus menu {{ $menu->menu_date->format('d M Y') }} beserta seluruh produknya?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn-danger !px-3 !py-2 !text-xs">Hapus</button>
+
+                                        <button type="submit" class="btn-danger !px-3 !py-2 !text-xs">
+                                            Hapus
+                                        </button>
                                     </form>
                                 </div>
                             </td>
@@ -192,8 +228,11 @@
                                         <path d="M3 6h18M3 12h18M3 18h12"/>
                                     </svg>
                                 </div>
+
                                 <p class="text-sm font-bold">Belum ada menu harian</p>
-                                <p class="mt-1 text-xs text-sajihangat-muted">Buat menu pertama untuk tanggal tertentu.</p>
+                                <p class="mt-1 text-xs text-sajihangat-muted">
+                                    Buat menu pertama untuk tanggal tertentu.
+                                </p>
                             </td>
                         </tr>
                     @endforelse
@@ -208,12 +247,15 @@
         @endif
     </section>
 
-    <!-- Modal Buat Menu -->
+    {{-- Modal buat menu --}}
     <div id="menuModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
         <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
             <div class="mb-5 flex items-center justify-between gap-3">
                 <h3 class="text-lg font-extrabold">Buat Menu Harian</h3>
-                <button type="button" onclick="closeMenuModal()" class="flex h-9 w-9 items-center justify-center rounded-lg border border-sajihangat-border text-sajihangat-muted transition hover:border-sajihangat-primary hover:text-sajihangat-primary" aria-label="Tutup">
+
+                <button type="button" onclick="closeMenuModal()"
+                        class="flex h-9 w-9 items-center justify-center rounded-lg border border-sajihangat-border text-sajihangat-muted transition hover:border-sajihangat-primary hover:text-sajihangat-primary"
+                        aria-label="Tutup">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M18 6 6 18M6 6l12 12"/>
                     </svg>
@@ -225,20 +267,26 @@
 
                 <div>
                     <label for="menu_date" class="form-label">Tanggal Menu</label>
-                    <input id="menu_date" name="menu_date" type="date" value="{{ old('menu_date', now()->toDateString()) }}" class="form-input" required>
+                    <input id="menu_date" name="menu_date" type="date"
+                           value="{{ old('menu_date', now()->toDateString()) }}"
+                           class="form-input" required>
+
                     <p class="mt-1.5 text-[10px] text-sajihangat-muted">
                         Satu tanggal hanya boleh memiliki satu menu.
                     </p>
                 </div>
 
                 <div class="mt-5 flex justify-end gap-2">
-                    <button type="button" onclick="closeMenuModal()" class="btn-secondary">Batal</button>
-                    <button type="submit" class="btn-primary">Simpan & Atur Produk</button>
+                    <button type="button" onclick="closeMenuModal()" class="btn-secondary">
+                        Batal
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        Simpan &amp; Atur Produk
+                    </button>
                 </div>
             </form>
         </div>
     </div>
-
 @endsection
 
 @push('scripts')

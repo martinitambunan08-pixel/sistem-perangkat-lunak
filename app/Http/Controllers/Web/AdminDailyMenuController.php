@@ -12,21 +12,57 @@ use Illuminate\Validation\Rule;
 
 class AdminDailyMenuController extends Controller
 {
-    public function index()
-    {
-        $products = Product::with('category')
-            ->orderBy('name')
-            ->get();
+    
+public function index()
+{
+    // Daftar produk untuk kebutuhan halaman admin.
+    $products = Product::with('category')
+        ->orderBy('name')
+        ->get();
 
-        $menus = DailyMenu::with(['items.product'])
-            ->orderByDesc('menu_date')
-            ->paginate(10);
+    // Query daftar menu beserta produk, pembuat, dan jumlah porsinya.
+    $menuQuery = DailyMenu::with(['items.product', 'creator'])
+        ->withCount('items')
+        ->withSum('items', 'initial_portions')
+        ->withSum('items', 'remaining_portions')
+        ->orderByDesc('menu_date');
 
-        return view('admin.daily-menus.index', compact(
-            'products',
-            'menus'
-        ));
+    // Filter berdasarkan bulan.
+    $month = request('month');
+
+    if (
+        is_string($month) &&
+        preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)
+    ) {
+        [$year, $monthNumber] = explode('-', $month);
+
+        $menuQuery
+            ->whereYear('menu_date', (int) $year)
+            ->whereMonth('menu_date', (int) $monthNumber);
     }
+
+    // Filter berdasarkan status.
+    if (in_array(request('status'), ['draft', 'active', 'archived'], true)) {
+        $menuQuery->where('status', request('status'));
+    }
+
+    $menus = $menuQuery->paginate(10)->withQueryString();
+
+    // Statistik keseluruhan menu, tidak terpengaruh filter tabel.
+    $stats = [
+        'total' => DailyMenu::count(),
+        'active' => DailyMenu::where('status', 'active')->count(),
+        'draft' => DailyMenu::where('status', 'draft')->count(),
+        'portions' => DailyMenuItem::sum('remaining_portions'),
+    ];
+
+    // Gunakan view dengan desain lengkap dan tombol aksi.
+    return view('admin.daily-menu.index', compact(
+        'products',
+        'menus',
+        'stats'
+    ));
+}
 
     public function store(Request $request)
     {
@@ -142,32 +178,159 @@ class AdminDailyMenuController extends Controller
         );
     }
 
-    public function updateStatus(
-        Request $request,
-        DailyMenu $dailyMenu
-    ) {
-        $validated = $request->validate([
-            'status' => [
-                'required',
-                Rule::in(['draft', 'active', 'archived']),
-            ],
-        ]);
+    
+public function updateStatus(
+    Request $request,
+    DailyMenu $dailyMenu
+) {
+    $validated = $request->validate([
+        'status' => [
+            'required',
+            Rule::in(['draft', 'active', 'archived']),
+        ],
+    ]);
 
-        $dailyMenu->update([
-            'status' => $validated['status'],
-        ]);
+    $newStatus = $validated['status'];
 
-        $label = match ($validated['status']) {
-            'active' => 'diaktifkan.',
-            'archived' => 'diarsipkan.',
-            default => 'dikembalikan ke draft.',
-        };
+    if ($newStatus !== 'active') {
+        $dailyMenu->update(['status' => $newStatus]);
+
+        $label = $newStatus === 'archived'
+            ? 'diarsipkan.'
+            : 'dikembalikan ke draft.';
 
         return back()->with(
             'success',
             'Menu harian berhasil ' . $label
         );
     }
+
+    $dailyMenu->load('items');
+
+    $activeMachineIds = \App\Models\Machine::where(
+        'status',
+        'active'
+    )->pluck('id');
+
+    $slots = \App\Models\MachineSlot::whereIn(
+        'machine_id',
+        $activeMachineIds
+    )
+        ->orderBy('machine_id')
+        ->orderBy('slot_number')
+        ->get();
+
+    if ($dailyMenu->items->count() > $slots->count()) {
+        return back()->with(
+            'error',
+            'Jumlah produk menu melebihi jumlah slot mesin yang tersedia.'
+        );
+    }
+
+    if ($slots->isEmpty() && $dailyMenu->items->isNotEmpty()) {
+        return back()->with(
+            'error',
+            'Tidak ada slot pada mesin yang berstatus aktif.'
+        );
+    }
+
+    $wasActive = $dailyMenu->status === 'active';
+
+    \Illuminate\Support\Facades\DB::transaction(
+        function () use (
+            $dailyMenu,
+            $slots,
+            $activeMachineIds,
+            $wasActive
+        ) {
+            \App\Models\DailyMenu::where('status', 'active')
+                ->whereDate('menu_date', '>=', today())
+                ->where('id', '!=', $dailyMenu->id)
+                ->update(['status' => 'archived']);
+
+            $dailyMenu->update(['status' => 'active']);
+
+            $assignedSlotIds = [];
+            $assignments = [];
+
+            // Pertahankan slot produk yang sudah sesuai dengan menu.
+            foreach ($dailyMenu->items as $item) {
+                $slot = $slots->first(
+                    fn ($candidate) =>
+                        (int) $candidate->product_id === (int) $item->product_id
+                        && !in_array(
+                            $candidate->id,
+                            $assignedSlotIds
+                        )
+                );
+
+                if ($slot) {
+                    $assignments[$item->id] = $slot;
+                    $assignedSlotIds[] = $slot->id;
+                }
+            }
+
+            // Produk yang belum memiliki slot memakai slot yang tersisa.
+            foreach ($dailyMenu->items as $item) {
+                if (isset($assignments[$item->id])) {
+                    continue;
+                }
+
+                $slot = $slots->first(
+                    fn ($candidate) =>
+                        !in_array(
+                            $candidate->id,
+                            $assignedSlotIds
+                        )
+                );
+
+                if (!$slot) {
+                    throw new \RuntimeException(
+                        'Slot mesin tidak cukup untuk menu aktif.'
+                    );
+                }
+
+                $assignments[$item->id] = $slot;
+                $assignedSlotIds[] = $slot->id;
+            }
+
+            // Sinkronkan produk dan stok ke slot mesin.
+            foreach ($dailyMenu->items as $item) {
+                $slot = $assignments[$item->id];
+
+                $sameProduct = (int) $slot->product_id
+                    === (int) $item->product_id;
+
+                $slot->product_id = $item->product_id;
+
+                if (!$wasActive || !$sameProduct) {
+                    $slot->current_stock =
+                        (int) $item->remaining_portions;
+                }
+
+                $slot->status = (int) $slot->current_stock > 0
+                    ? 'active'
+                    : 'empty';
+
+                $slot->save();
+            }
+
+            // Slot yang tidak digunakan tidak boleh menawarkan menu lama.
+            foreach ($slots as $slot) {
+                if (!in_array($slot->id, $assignedSlotIds)) {
+                    $slot->status = 'disabled';
+                    $slot->save();
+                }
+            }
+        }
+    );
+
+    return back()->with(
+        'success',
+        'Menu harian berhasil diaktifkan dan slot mesin disinkronkan.'
+    );
+}
+
 
     public function destroy(DailyMenu $dailyMenu)
     {
