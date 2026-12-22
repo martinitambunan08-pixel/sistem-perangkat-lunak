@@ -156,8 +156,9 @@ public function store(Request $request)
             ], 422);
         }
 
-        // 7. Cadangkan porsi menu, bukan stok fisik slot.
-        $menuItem->decrement('remaining_portions', $quantity);
+        // Porsi menu belum dikurangi pada saat pesanan dibuat.
+        // Pengurangan dilakukan setelah validasi pengeluaran berhasil.
+       
 
         // 8. Buat pesanan.
         $order = Order::create([
@@ -186,7 +187,7 @@ public function store(Request $request)
 
         return response()->json([
             'success' => true,
-            'message' => 'Order berhasil dibuat dan porsi menu berhasil dicadangkan.',
+            'message' => 'Pesanan berhasil dibuat. Stok akan diperbarui setelah pengeluaran berhasil.',
             'data' => $order,
             'menu_remaining_portions' => (int) $menuItem->fresh()->remaining_portions,
         ], 201);

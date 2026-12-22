@@ -12,7 +12,6 @@ class AdminAuthController extends Controller
     {
         return view('admin.auth.login');
     }
-
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -22,6 +21,19 @@ class AdminAuthController extends Controller
 
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
+
+            // Hanya akun dengan role admin yang boleh masuk.
+            if (Auth::user()->getAttribute('role') !== 'admin') {
+                Auth::logout();
+
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'email' => 'Akun ini tidak memiliki akses admin.',
+                ])->onlyInput('email');
+            }
+
             return redirect()->intended('/admin/dashboard');
         }
 
@@ -29,6 +41,8 @@ class AdminAuthController extends Controller
             'email' => 'Email atau password yang kamu masukkan salah.',
         ])->onlyInput('email');
     }
+
+
 
     public function logout(Request $request)
     {

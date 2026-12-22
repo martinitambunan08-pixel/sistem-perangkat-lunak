@@ -199,11 +199,91 @@ class PaymentController extends Controller
                 ], 422);
             }
 
-            $slot->current_stock = $availableStock - $quantity;
 
-            if ($slot->current_stock === 0) {
-                $slot->status = 'empty';
+            // 6. Periksa keamanan mesin sebelum stok dikurangi.
+            $machine = \App\Models\Machine::with('heaterSetting')
+                ->find($validated['machine_id']);
+
+            if (!$machine || $machine->status !== 'active') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pengeluaran ditolak: mesin tidak aktif.',
+                ], 422);
             }
+
+            $heaterSetting = $machine->heaterSetting;
+
+            if (!$heaterSetting) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pengeluaran ditolak: pengaturan suhu belum tersedia.',
+                ], 422);
+            }
+
+            $telemetry = \App\Models\TelemetryData::where(
+                'machine_id',
+                $machine->id
+            )
+                ->orderByDesc('recorded_at')
+                ->orderByDesc('id')
+                ->first();
+
+            if (!$telemetry || !$telemetry->recorded_at
+                || $telemetry->temperature === null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pengeluaran ditolak: data suhu belum tersedia.',
+                ], 422);
+            }
+
+            $recordedAt = $telemetry->recorded_at;
+
+            $isFresh = $recordedAt->between(
+                now()->subSeconds(60),
+                now()->addSeconds(5)
+            );
+
+            if (!$isFresh) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pengeluaran ditolak: data sensor sudah kedaluwarsa.',
+                ], 422);
+            }
+
+            if (strtolower(trim((string) $telemetry->sensor_status)) !== 'normal') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pengeluaran ditolak: kondisi sensor tidak normal.',
+                ], 422);
+            }
+
+            $temperature = (float) $telemetry->temperature;
+            $minimumTemperature = (float) $heaterSetting->minimum_temperature;
+            $maximumTemperature = (float) $heaterSetting->maximum_temperature;
+
+            if (
+                $temperature < $minimumTemperature
+                || $temperature > $maximumTemperature
+            ) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pengeluaran ditolak: suhu mesin di luar batas aman.',
+                    'data' => [
+                        'temperature' => $temperature,
+                        'minimum_temperature' => $minimumTemperature,
+                        'maximum_temperature' => $maximumTemperature,
+                    ],
+                ], 422);
+            }
+
+           // Kurangi stok fisik slot setelah seluruh pemeriksaan lolos.
+           $slot->current_stock = $availableStock - $quantity;
+           
+           if ($slot->current_stock === 0) {
+            $slot->status = 'empty';
+        }
+        
+        $slot->save();
 
             $slot->save();
 

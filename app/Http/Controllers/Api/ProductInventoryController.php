@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\MachineSlot;
 use App\Models\ProductInventory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ProductInventoryController extends Controller
 {
@@ -25,24 +28,48 @@ class ProductInventoryController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'machine_id' => ['required', 'exists:machines,id'],
-            'product_id' => ['required', 'exists:products,id'],
-            'quantity' => ['required', 'integer', 'min:0'],
+            'machine_id' => ['required', 'integer', 'exists:machines,id'],
+            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'quantity' => ['sometimes', 'integer', 'min:0'],
             'minimum_stock' => ['required', 'integer', 'min:0'],
             'maximum_stock' => ['required', 'integer', 'min:0'],
             'last_restocked_at' => ['nullable', 'date'],
         ]);
 
-        $inventory = ProductInventory::create($validated);
+        $inventory = DB::transaction(function () use ($validated) {
+            $slots = MachineSlot::where('machine_id', $validated['machine_id'])
+                ->where('product_id', $validated['product_id'])
+                ->where('status', '!=', 'disabled')
+                ->lockForUpdate()
+                ->get();
 
-        $inventory->load([
-            'machine',
-            'product',
-        ]);
+            if ($slots->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'machine_id' => 'Belum ada slot aktif untuk produk ini pada mesin tersebut.',
+                ]);
+            }
+
+            $quantity = (int) $slots->sum('current_stock');
+
+            return ProductInventory::updateOrCreate(
+                [
+                    'machine_id' => $validated['machine_id'],
+                    'product_id' => $validated['product_id'],
+                ],
+                [
+                    'quantity' => $quantity,
+                    'minimum_stock' => $validated['minimum_stock'],
+                    'maximum_stock' => $validated['maximum_stock'],
+                    'last_restocked_at' => $validated['last_restocked_at'] ?? null,
+                ]
+            );
+        });
+
+        $inventory->load(['machine', 'product']);
 
         return response()->json([
             'success' => true,
-            'message' => 'Inventory berhasil dibuat.',
+            'message' => 'Inventory berhasil dibuat atau disinkronkan dengan stok slot.',
             'data' => $inventory,
         ], 201);
     }
@@ -64,35 +91,47 @@ class ProductInventoryController extends Controller
     public function update(Request $request, ProductInventory $productInventory)
     {
         $validated = $request->validate([
-            'machine_id' => ['sometimes', 'exists:machines,id'],
-            'product_id' => ['sometimes', 'exists:products,id'],
-            'quantity' => ['sometimes', 'integer', 'min:0'],
             'minimum_stock' => ['sometimes', 'integer', 'min:0'],
             'maximum_stock' => ['sometimes', 'integer', 'min:0'],
             'last_restocked_at' => ['nullable', 'date'],
         ]);
 
-        $productInventory->update($validated);
+        DB::transaction(function () use ($productInventory, $validated) {
+            $inventory = ProductInventory::whereKey($productInventory->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $productInventory->load([
-            'machine',
-            'product',
-        ]);
+            $slots = MachineSlot::where('machine_id', $inventory->machine_id)
+                ->where('product_id', $inventory->product_id)
+                ->where('status', '!=', 'disabled')
+                ->lockForUpdate()
+                ->get();
+
+            if ($slots->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'quantity' => 'Tidak dapat menghitung stok karena slot aktif belum tersedia.',
+                ]);
+            }
+
+            $inventory->fill($validated);
+            $inventory->quantity = (int) $slots->sum('current_stock');
+            $inventory->save();
+        });
+
+        $productInventory->refresh()->load(['machine', 'product']);
 
         return response()->json([
             'success' => true,
-            'message' => 'Inventory berhasil diperbarui.',
+            'message' => 'Inventory berhasil diperbarui dan disinkronkan dengan stok slot.',
             'data' => $productInventory,
         ]);
     }
 
     public function destroy(ProductInventory $productInventory)
     {
-        $productInventory->delete();
-
         return response()->json([
-            'success' => true,
-            'message' => 'Inventory berhasil dihapus.',
-        ]);
+            'success' => false,
+            'message' => 'Inventory tidak dapat dihapus melalui API karena dibutuhkan untuk sinkronisasi stok.',
+        ], 422);
     }
 }

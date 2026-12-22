@@ -61,6 +61,7 @@ class MachineController extends Controller
     }
 
     
+
 public function monitoring(Machine $machine)
 {
     $telemetry = $machine->telemetryData()
@@ -68,17 +69,42 @@ public function monitoring(Machine $machine)
         ->orderByDesc('id')
         ->first();
 
+    $heaterSetting = $machine->heaterSetting;
+
     $temperature = $telemetry !== null
         && $telemetry->temperature !== null
         ? (float) $telemetry->temperature
         : null;
 
+    $sensorStatus = $telemetry
+        ? strtolower(trim((string) $telemetry->sensor_status))
+        : 'no_data';
+
+    $recordedAt = $telemetry?->recorded_at;
+
+    $isFresh = $recordedAt !== null
+        && $recordedAt->between(
+            now()->subSeconds(60),
+            now()->addSeconds(5)
+        );
+
     $temperatureStatus = 'no_data';
 
-    if ($temperature !== null) {
-        $temperatureStatus = $temperature > 70
-            ? 'warning'
-            : 'normal';
+    if ($heaterSetting === null) {
+        $temperatureStatus = 'no_settings';
+    } elseif ($temperature === null || $telemetry === null) {
+        $temperatureStatus = 'no_data';
+    } elseif (!$isFresh) {
+        $temperatureStatus = 'stale';
+    } elseif ($sensorStatus !== 'normal') {
+        $temperatureStatus = 'sensor_error';
+    } elseif (
+        $temperature < (float) $heaterSetting->minimum_temperature
+        || $temperature > (float) $heaterSetting->maximum_temperature
+    ) {
+        $temperatureStatus = 'warning';
+    } else {
+        $temperatureStatus = 'normal';
     }
 
     return response()->json([
@@ -89,23 +115,29 @@ public function monitoring(Machine $machine)
             'machine_name' => $machine->name,
             'machine_status' => $machine->status,
             'location' => $machine->location,
+
             'temperature' => $temperature,
             'temperature_status' => $temperatureStatus,
-            'humidity' => $telemetry
-                ? $telemetry->humidity
+
+            'target_temperature' => $heaterSetting
+                ? (float) $heaterSetting->target_temperature
                 : null,
-            'voltage' => $telemetry
-                ? $telemetry->voltage
+            'minimum_temperature' => $heaterSetting
+                ? (float) $heaterSetting->minimum_temperature
                 : null,
-            'sensor_status' => $telemetry
-                ? $telemetry->sensor_status
-                : 'no_data',
-            'sensor_data' => $telemetry
-                ? $telemetry->sensor_data
+            'maximum_temperature' => $heaterSetting
+                ? (float) $heaterSetting->maximum_temperature
                 : null,
-            'recorded_at' => $telemetry
-                ? $telemetry->recorded_at
+            'heater_status' => $heaterSetting
+                ? (bool) $heaterSetting->heater_status
                 : null,
+
+            'humidity' => $telemetry?->humidity,
+            'voltage' => $telemetry?->voltage,
+            'sensor_status' => $sensorStatus,
+            'sensor_data' => $telemetry?->sensor_data,
+            'recorded_at' => $recordedAt,
+            'telemetry_is_fresh' => $isFresh,
         ],
     ]);
 }

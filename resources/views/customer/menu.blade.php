@@ -582,8 +582,8 @@
     data-product-id="{{ $item->product_id }}"
     data-price="{{ $item->product->price }}"
     data-slot-code="{{ $slot ? $slot->slot_number : '' }}"
-    data-machine-id="{{ $machine?->id ?? '' }}"
-    {{ $item->remaining_portions < 1 || !$slot || !$machine ? 'disabled' : '' }}
+    data-machine-id="{{ $slot?->machine_id ?? '' }}"
+    {{ $item->remaining_portions < 1 || !$slot ? 'disabled' : '' }}
 >
     🛒 &nbsp; Pesan
 </button>
@@ -648,7 +648,387 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('.order-button').forEach(function (button) {
+    const money = value =>
+        'Rp' + Number(value).toLocaleString('id-ID');
+
+    const orderUrl = '{{ url('/api/v1/orders') }}';
+    const paymentUrl = '{{ url('/api/v1/payments/simulate') }}';
+    const dispenseUrl = '{{ url('/api/v1/payments') }}';
+
+    async function postJson(url, data) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+
+        let result;
+
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error('Respons server tidak dapat dibaca.');
+        }
+
+        if (!response.ok || result.success === false) {
+            throw new Error(
+                result.message || 'Permintaan gagal diproses.'
+            );
+        }
+
+        return result;
+    }
+
+    function makeDemoQR() {
+        const size = 25;
+        let cells = '';
+
+        function inFinder(x, y, ox, oy) {
+            const dx = x - ox;
+            const dy = y - oy;
+
+            if (dx < 0 || dx > 6 || dy < 0 || dy > 6) {
+                return null;
+            }
+
+            return (
+                dx === 0 || dx === 6 ||
+                dy === 0 || dy === 6 ||
+                (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4)
+            );
+        }
+
+        for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+                let dark = null;
+
+                for (const [ox, oy] of [
+                    [0, 0], [18, 0], [0, 18]
+                ]) {
+                    const finder = inFinder(x, y, ox, oy);
+
+                    if (finder !== null) {
+                        dark = finder;
+                        break;
+                    }
+                }
+
+                if (dark === null) {
+                    dark = ((x * 17 + y * 31 + x * y * 7) % 11) < 5;
+                }
+
+                if (dark) {
+                    cells +=
+                        `<rect x="${x}" y="${y}" width="1" height="1" fill="#17211d"/>`;
+                }
+            }
+        }
+
+        return `
+            <svg viewBox="-1 -1 27 27"
+                 xmlns="http://www.w3.org/2000/svg"
+                 aria-label="Kode QR simulasi">
+                <rect x="-1" y="-1" width="27" height="27" fill="white"/>
+                ${cells}
+            </svg>`;
+    }
+
+    function showScreen({
+        title,
+        message,
+        details = '',
+        icon = '',
+        buttons = []
+    }) {
+        return new Promise(resolve => {
+            const overlay = document.createElement('div');
+
+            overlay.style.cssText = `
+                position:fixed;inset:0;z-index:99999;
+                display:flex;align-items:center;justify-content:center;
+                padding:16px;overflow-y:auto;
+                background:rgba(20,25,23,.72);
+                font-family:Arial,Helvetica,sans-serif;
+            `;
+
+            overlay.innerHTML = `
+                <section style="
+                    width:100%;max-width:440px;max-height:94vh;
+                    overflow-y:auto;background:#fff;color:#30251f;
+                    border-radius:20px;padding:28px 24px;
+                    text-align:center;box-sizing:border-box;
+                    box-shadow:0 20px 60px rgba(0,0,0,.25);
+                ">
+                    <div data-icon style="
+                        width:70px;height:70px;margin:0 auto 18px;
+                        display:flex;align-items:center;justify-content:center;
+                        border-radius:50%;background:#f6e9df;
+                        color:#bd360d;font-size:38px;font-weight:bold;
+                    "></div>
+
+                    <h2 data-title style="
+                        margin:0 0 10px;font-size:25px;line-height:1.3;
+                    "></h2>
+
+                    <p data-message style="
+                        margin:0 0 14px;color:#62574f;
+                        font-size:15px;line-height:1.6;
+                    "></p>
+
+                    <div data-details style="
+                        white-space:pre-line;font-size:13px;
+                        line-height:1.7;color:#76695f;
+                        margin-bottom:20px;
+                    "></div>
+
+                    <div data-buttons style="
+                        display:flex;flex-direction:column;gap:10px;
+                    "></div>
+                </section>
+            `;
+
+            overlay.querySelector('[data-icon]').textContent = icon;
+            overlay.querySelector('[data-title]').textContent = title;
+            overlay.querySelector('[data-message]').textContent = message;
+            overlay.querySelector('[data-details]').textContent = details;
+
+            const buttonContainer =
+                overlay.querySelector('[data-buttons]');
+
+            buttons.forEach((item, index) => {
+                const button = document.createElement('button');
+
+                button.type = 'button';
+                button.textContent = item.label;
+                button.style.cssText = `
+                    width:100%;min-height:48px;padding:13px 16px;
+                    border:1px solid ${index === 0 ? '#bd360d' : '#ded5cd'};
+                    border-radius:10px;
+                    background:${index === 0 ? '#bd360d' : '#fff'};
+                    color:${index === 0 ? '#fff' : '#51443c'};
+                    font-size:15px;font-weight:700;cursor:pointer;
+                `;
+
+                button.addEventListener('click', () => {
+                    overlay.remove();
+                    resolve(item.value);
+                });
+
+                buttonContainer.appendChild(button);
+            });
+
+            document.body.appendChild(overlay);
+        });
+    }
+
+    function showPaymentDemo(productName, price) {
+        return new Promise(resolve => {
+            const overlay = document.createElement('div');
+
+            overlay.style.cssText = `
+                position:fixed;inset:0;z-index:99999;
+                display:flex;align-items:center;justify-content:center;
+                padding:16px;overflow-y:auto;
+                background:rgba(20,25,23,.72);
+                font-family:Arial,Helvetica,sans-serif;
+            `;
+
+            overlay.innerHTML = `
+                <section style="
+                    width:100%;max-width:430px;max-height:94vh;
+                    overflow-y:auto;background:#fff;color:#30251f;
+                    border-radius:20px;padding:24px;
+                    text-align:center;box-sizing:border-box;
+                    box-shadow:0 20px 60px rgba(0,0,0,.25);
+                ">
+                    <h2 style="margin:0 0 8px;font-size:25px">
+                        Pembayaran
+                    </h2>
+
+                    <p style="margin:0 0 20px;color:#76695f;font-size:14px">
+                        Periksa kembali pesanan dan jumlah pembayaran.
+                    </p>
+
+                    <div style="
+                        padding:16px;border:1px solid #eee3d8;
+                        border-radius:12px;background:#faf8f4;
+                        margin-bottom:18px;
+                    ">
+                        <div data-product style="
+                            font-weight:700;font-size:16px;margin-bottom:8px;
+                        "></div>
+
+                        <div data-amount style="
+                            font-size:29px;font-weight:800;color:#bd360d;
+                        "></div>
+                    </div>
+
+                    <div style="
+                        width:190px;height:190px;margin:0 auto 10px;
+                        padding:10px;border:1px solid #eee3d8;
+                        border-radius:12px;box-sizing:border-box;
+                    " data-qr></div>
+
+                    <p style="
+                        margin:0 0 18px;color:#76695f;
+                        font-size:11px;line-height:1.5;
+                    ">
+                        Mode pembayaran simulasi untuk pengujian.
+                    </p>
+
+                    <button type="button" data-success style="
+                        width:100%;padding:14px;border:0;border-radius:10px;
+                        background:#bd360d;color:#fff;font-size:15px;
+                        font-weight:700;cursor:pointer;
+                    ">
+                        Konfirmasi Pembayaran
+                    </button>
+
+                    <button type="button" data-fail style="
+                        width:100%;padding:13px;margin-top:10px;
+                        border:1px solid #ded5cd;border-radius:10px;
+                        background:#fff;color:#51443c;font-size:14px;
+                        cursor:pointer;
+                    ">
+                        Simulasikan Pembayaran Gagal
+                    </button>
+
+                    <button type="button" data-cancel style="
+                        width:100%;padding:12px;margin-top:6px;
+                        border:0;background:transparent;color:#76695f;
+                        font-size:14px;cursor:pointer;
+                    ">
+                        Kembali
+                    </button>
+                </section>
+            `;
+
+            overlay.querySelector('[data-product]').textContent =
+                productName;
+
+            overlay.querySelector('[data-amount]').textContent =
+                money(price);
+
+            overlay.querySelector('[data-qr]').innerHTML = makeDemoQR();
+
+            document.body.appendChild(overlay);
+
+            let finished = false;
+
+            function finish(value) {
+                if (finished) return;
+                finished = true;
+                overlay.remove();
+                resolve(value);
+            }
+
+            overlay.querySelector('[data-success]').addEventListener(
+                'click', () => finish('success')
+            );
+
+            overlay.querySelector('[data-fail]').addEventListener(
+                'click', () => finish('failed')
+            );
+
+            overlay.querySelector('[data-cancel]').addEventListener(
+                'click', () => finish('cancel')
+            );
+        });
+    }
+
+    async function processOrder(button, productName, machineId, slotCode, price) {
+        let order = null;
+        let payment = null;
+
+        const orderResult = await postJson(orderUrl, {
+            customer_id: 1,
+            machine_id: machineId,
+            slot_code: slotCode,
+            quantity: 1,
+            total_price: price
+        });
+
+        order = orderResult.data;
+
+        if (!order || !order.id) {
+            throw new Error('Nomor pesanan tidak diterima dari server.');
+        }
+
+        const paymentResult = await postJson(paymentUrl, {
+            order_id: order.id,
+            status: 'success'
+        });
+
+        payment = paymentResult.data;
+
+        if (!payment || !payment.id) {
+            throw new Error('Data pembayaran tidak diterima dari server.');
+        }
+
+        const paidChoice = await showScreen({
+            icon: '✓',
+            title: 'Pembayaran Berhasil',
+            message: 'Pembayaran telah dikonfirmasi. Pesanan sedang diproses.',
+            details:
+                'Nomor pesanan: ' + (order.order_number || order.id) +
+                '\nMakanan: ' + productName +
+                '\nTotal: ' + money(price),
+            buttons: [
+                { label: 'Lanjutkan', value: 'continue' }
+            ]
+        });
+
+        if (paidChoice !== 'continue') return;
+
+        const dispenseResult = await postJson(
+            dispenseUrl + '/' + payment.id + '/confirm-dispense',
+            {
+                machine_id: machineId,
+                slot_number: slotCode,
+                quantity: 1
+            }
+        );
+
+        if (!dispenseResult.success) {
+            throw new Error(
+                dispenseResult.message ||
+                'Mesin belum dapat mengeluarkan makanan.'
+            );
+        }
+
+        const readyChoice = await showScreen({
+            icon: '✓',
+            title: 'Pesanan Siap Diambil',
+            message: 'Silakan ambil makanan Anda dari tempat pengeluaran.',
+            details:
+                'Nomor pesanan: ' + (order.order_number || order.id) +
+                '\nMakanan: ' + productName,
+            buttons: [
+                { label: 'Makanan Sudah Diambil', value: 'taken' }
+            ]
+        });
+
+        if (readyChoice === 'taken') {
+            await showScreen({
+                icon: '✓',
+                title: 'Terima Kasih!',
+                message: 'Terima kasih telah menggunakan SajiHangat.',
+                details:
+                    'Pesanan: ' + (order.order_number || order.id) +
+                    '\nStatus pengeluaran: selesai',
+                buttons: [
+                    { label: 'Kembali ke Menu', value: 'home' }
+                ]
+            });
+        }
+
+        window.location.reload();
+    }
+
+    document.querySelectorAll('.order-button').forEach(button => {
         button.addEventListener('click', async function () {
             if (button.disabled) return;
 
@@ -656,110 +1036,82 @@ document.addEventListener('DOMContentLoaded', function () {
             const slotCode = button.dataset.slotCode;
             const price = Number(button.dataset.price);
             const card = button.closest('.food-card');
-            const productName = card.querySelector('.food-name')
+
+            const productName = card
+                .querySelector('.food-name')
                 .textContent.trim();
 
-            if (!machineId || !slotCode || price <= 0) {
-                alert('Data mesin, slot, atau harga tidak valid.');
+            if (
+                !machineId ||
+                !slotCode ||
+                !Number.isFinite(price) ||
+                price <= 0
+            ) {
+                await showScreen({
+                    icon: '!',
+                    title: 'Pesanan Tidak Tersedia',
+                    message: 'Data mesin, slot, atau harga tidak valid.',
+                    buttons: [
+                        { label: 'Kembali ke Menu', value: 'home' }
+                    ]
+                });
                 return;
             }
 
-            if (!confirm(
-                'Pesan ' + productName + ' seharga Rp' +
-                price.toLocaleString('id-ID') +
-                '?\n\nPembayaran menggunakan simulasi QRIS.'
-            )) return;
-
             const originalText = button.innerHTML;
+
             button.disabled = true;
-            button.textContent = 'Memproses...';
-
-            async function postJson(url, data) {
-                const response = await fetch(url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(data)
-                });
-
-                const result = await response.json();
-
-                if (!response.ok || result.success === false) {
-                    throw new Error(
-                        result.message || 'Permintaan gagal diproses.'
-                    );
-                }
-
-                return result;
-            }
+            button.textContent = 'Menyiapkan pembayaran...';
 
             try {
-                // 1. Membuat pesanan.
-                const orderResult = await postJson(
-                    '{{ url('/api/v1/orders') }}',
-                    {
-                        customer_id: 1,
-                        machine_id: machineId,
-                        slot_code: slotCode,
-                        quantity: 1,
-                        total_price: price
+                let choice = await showPaymentDemo(productName, price);
+
+                while (choice === 'failed') {
+                    const retry = await showScreen({
+                        icon: '×',
+                        title: 'Pembayaran Gagal',
+                        message: 'Pembayaran belum berhasil. Silakan coba kembali.',
+                        details: 'Belum ada pesanan yang dibuat.',
+                        buttons: [
+                            { label: 'Coba Pembayaran Kembali', value: 'retry' },
+                            { label: 'Kembali ke Menu', value: 'cancel' }
+                        ]
+                    });
+
+                    if (retry !== 'retry') {
+                        return;
                     }
-                );
 
-                const order = orderResult.data;
-
-                if (!order || !order.id) {
-                    throw new Error('ID pesanan tidak ditemukan.');
+                    choice = await showPaymentDemo(productName, price);
                 }
 
-                // 2. Simulasi pembayaran QRIS.
-                const paymentResult = await postJson(
-                    '{{ url('/api/v1/payments/simulate') }}',
-                    {
-                        order_id: order.id,
-                        status: 'success'
-                    }
-                );
-
-                const payment = paymentResult.data;
-
-                if (!payment || !payment.id) {
-                    throw new Error('ID pembayaran tidak ditemukan.');
+                if (choice === 'cancel') {
+                    return;
                 }
 
-                // 3. Konfirmasi pengeluaran makanan.
-                await postJson(
-                    '{{ url('/api/v1/payments') }}/' +
-                    payment.id + '/confirm-dispense',
-                    {
-                        machine_id: machineId,
-                        slot_number: slotCode,
-                        quantity: 1
-                    }
-                );
+                button.textContent = 'Memproses pesanan...';
 
-                alert(
-                    'Pesanan berhasil diproses!\n\n' +
-                    'Nomor pesanan: ' +
-                    (order.order_number || order.id) + '\n' +
-                    'Makanan: ' + productName + '\n' +
-                    'Total: Rp' + price.toLocaleString('id-ID') + '\n' +
-                    'Pembayaran: Simulasi QRIS berhasil\n' +
-                    'Status: Selesai'
+                await processOrder(
+                    button,
+                    productName,
+                    machineId,
+                    slotCode,
+                    price
                 );
-
-                window.location.reload();
 
             } catch (error) {
-                alert(
-                    'Proses pesanan belum selesai: ' +
-                    error.message +
-                    '\n\nJangan langsung mencoba kembali. ' +
-                    'Periksa dahulu status pesanan dan stok.'
-                );
-
+                await showScreen({
+                    icon: '!',
+                    title: 'Pesanan Belum Selesai',
+                    message: error.message,
+                    details:
+                        'Jangan langsung membuat pesanan baru. ' +
+                        'Status pembayaran dan pesanan perlu dipastikan terlebih dahulu.',
+                    buttons: [
+                        { label: 'Kembali ke Menu', value: 'home' }
+                    ]
+                });
+            } finally {
                 button.disabled = false;
                 button.innerHTML = originalText;
             }
@@ -767,6 +1119,5 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
-
 </body>
 </html>
