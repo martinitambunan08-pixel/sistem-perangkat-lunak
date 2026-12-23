@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -441,6 +440,271 @@
                 font-size: 12px;
             }
         }
+
+
+
+/* LANDING PAGE SAJIHANGAT - FULL SCREEN */
+.kiosk-landing {
+    position: relative;
+    isolation: isolate;
+
+    /* Memenuhi lebar layar */
+    width: 100vw;
+    max-width: none;
+    margin-left: calc(50% - 50vw);
+
+    /* Memenuhi tinggi layar */
+    min-height: calc(100vh - 76px);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    overflow: hidden;
+    padding: 60px 24px;
+
+    background: #28150d;
+    color: white;
+    text-align: center;
+}
+
+/* FOTO LATAR BELAKANG DENGAN ANIMASI */
+.kiosk-landing::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+
+    background-image:
+        url('https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=2400&q=90');
+
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    transform: scale(1.04);
+    animation: heroZoom 22s ease-in-out infinite alternate;
+
+    will-change: transform;
+}
+
+/* LAPISAN PENCAHAYAAN */
+.kiosk-landing::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+
+    background:
+        linear-gradient(
+            90deg,
+            rgba(28, 13, 7, 0.76) 0%,
+            rgba(28, 13, 7, 0.42) 50%,
+            rgba(28, 13, 7, 0.60) 100%
+        ),
+        linear-gradient(
+            0deg,
+            rgba(20, 10, 5, 0.45),
+            transparent 60%
+        );
+}
+
+/* ANIMASI ZOOM PERLAHAN */
+@keyframes heroZoom {
+    from {
+        transform: scale(1.04);
+    }
+
+    to {
+        transform: scale(1.15);
+    }
+}
+
+/* KONTEN TETAP DI ATAS FOTO */
+.kiosk-content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1000px;
+}
+
+.kiosk-label {
+    display: inline-block;
+    padding: 10px 18px;
+    margin-bottom: 22px;
+    border: 1px solid rgba(255,255,255,.4);
+    border-radius: 30px;
+    background: rgba(255,255,255,.12);
+    font-size: 14px;
+    letter-spacing: 1px;
+}
+
+
+.kiosk-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+.kiosk-label-logo {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary);
+    border-radius: 8px;
+    padding: 4px;
+}
+
+.kiosk-label-logo svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.kiosk-content h2 {
+    margin: 0 0 20px;
+    font-size: clamp(38px, 6vw, 72px);
+    line-height: 1.08;
+    font-weight: 800;
+}
+
+.kiosk-content h2 span {
+    color: #ffb27d;
+}
+
+.kiosk-content p {
+    max-width: 620px;
+    margin: 0 auto 32px;
+    color: #f4e9e1;
+    font-size: clamp(16px, 2vw, 21px);
+    line-height: 1.7;
+}
+
+.kiosk-start-button {
+    min-height: 66px;
+    padding: 18px 36px;
+
+    border: 2px solid rgba(255, 255, 255, 0.65);
+    border-radius: 16px;
+
+    background: linear-gradient(135deg, #ed4b12, #bd360d);
+    color: white;
+
+    font-size: 19px;
+    font-weight: 800;
+    cursor: pointer;
+
+    box-shadow:
+        0 10px 30px rgba(189, 54, 13, 0.35),
+        0 0 24px rgba(255, 110, 50, 0.15);
+
+    transition:
+        transform 0.3s ease,
+        box-shadow 0.3s ease,
+        background 0.3s ease;
+}
+
+.kiosk-start-button:hover {
+    background: linear-gradient(135deg, #ff6228, #c9360b);
+    transform: translateY(-4px) scale(1.02);
+
+    box-shadow:
+        0 14px 38px rgba(189, 54, 13, 0.50),
+        0 0 30px rgba(255, 130, 70, 0.30);
+}
+
+.kiosk-start-button:active {
+    transform: scale(0.97);
+}
+
+.kiosk-hint {
+    margin-top: 20px;
+    color: #f1dfd3;
+    font-size: 13px;
+}
+
+.kiosk-menu-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.kiosk-back-button {
+    padding: 12px 18px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: white;
+    color: var(--text);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.kiosk-back-button:hover {
+    background: #fae8df;
+}
+
+.kiosk-hidden {
+    display: none !important;
+}
+
+@media (max-width: 760px) {
+    .kiosk-landing {
+        min-height: calc(100vh - 76px);
+        padding: 30px 18px;
+    }
+
+    .kiosk-start-button {
+        width: 100%;
+        max-width: 360px;
+        font-size: 17px;
+    }
+
+    .kiosk-menu-actions {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+
+@media (max-width: 760px) {
+    .kiosk-landing {
+        width: 100vw;
+        margin-left: calc(50% - 50vw);
+        min-height: calc(100svh - 76px);
+        padding: 40px 20px;
+    }
+
+    .kiosk-content h2 {
+        font-size: clamp(36px, 9vw, 54px);
+    }
+
+    .kiosk-content p {
+        font-size: 16px;
+    }
+
+    .kiosk-start-button {
+        width: 100%;
+        max-width: 360px;
+    }
+}
+
+/* Hormati pengaturan pengurangan animasi */
+@media (prefers-reduced-motion: reduce) {
+    .kiosk-landing::before {
+        animation: none;
+        transform: scale(1.04);
+    }
+
+    .kiosk-start-button {
+        transition: none;
+    }
+}
+}
     </style>
 </head>
 
@@ -482,47 +746,103 @@
             </div>
         </a>
 
-        <div class="header-spacer"></div>
-
-        <a href="{{ url('/menu') }}" class="header-link active">
-            Beranda
-        </a>
-
-        <a href="#menu-makanan" class="header-link">
-            Menu Makanan
-        </a>
-
-        <a href="#informasi" class="header-link">
-            Informasi
-        </a>
-
-        <div class="profile-icon" title="Profil">♙</div>
 
     </div>
 </header>
 
 <main class="page">
 
-    <section class="welcome-row">
+    
+<!-- LANDING PAGE KIOSK -->
+<section class="kiosk-landing" id="kiosk-landing">
+    <div class="kiosk-content">
+        
+<div class="kiosk-label">
+    <span class="kiosk-label-logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64"
+             fill="none"
+             xmlns="http://www.w3.org/2000/svg">
+            <path d="M15 34H42C42 45 35 51 28 51C21 51 15 44 15 34Z"
+                  stroke="white"
+                  stroke-width="3.5"
+                  stroke-linejoin="round"/>
+            <path d="M12 34H45"
+                  stroke="white"
+                  stroke-width="3.5"
+                  stroke-linecap="round"/>
+            <path d="M22 25C18 21 26 19 22 14"
+                  stroke="white"
+                  stroke-width="3"
+                  stroke-linecap="round"/>
+            <path d="M30 25C26 21 34 19 30 14"
+                  stroke="white"
+                  stroke-width="3"
+                  stroke-linecap="round"/>
+            <path d="M38 25C34 21 42 19 38 14"
+                  stroke="white"
+                  stroke-width="3"
+                  stroke-linecap="round"/>
+            <path d="M43 31L49 10C50 7 54 8 55 11"
+                  stroke="white"
+                  stroke-width="3.5"
+                  stroke-linecap="round"/>
+        </svg>
+    </span>
+    <span>SAJIHANGAT · MESIN PENJUAL MAKANAN PANAS</span>
+</div>
+
+        <h2>
+            Makanan Hangat,<br>
+            <span>Praktis Setiap Saat.</span>
+        </h2>
+
+        <p>
+            Nikmati makanan siap saji yang hangat dan lezat.
+            Pilih menu favoritmu, lakukan pembayaran,
+            lalu ambil pesanan langsung dari mesin.
+        </p>
+
+        <button
+            type="button"
+            class="kiosk-start-button"
+            id="start-order-button"
+        >
+            🍲 &nbsp; Pilih Menu Makanan
+        </button>
+
+        
+        <div class="kiosk-hint">
+            Sentuh tombol untuk memulai pemesanan
+        </div>
+    </div>
+</section>
+
+<!-- HALAMAN MENU CUSTOMER -->
+<main class="page kiosk-hidden" id="kiosk-menu">
+
+    <div class="kiosk-menu-actions">
         <div>
-            <h2>Pilih Makanan</h2>
-            <p>Nikmati makanan siap saji yang hangat dan praktis.</p>
+            <h2 style="margin:0 0 8px;">Menu Makanan</h2>
+            <p style="margin:0;color:var(--muted);">
+                Pilih makanan yang tersedia di mesin.
+            </p>
         </div>
 
-        <div class="online-badge">● Mesin Online</div>
-    </section>
+        <button
+            type="button"
+            class="kiosk-back-button"
+            id="back-to-landing"
+        >
+            ← Kembali ke Beranda
+        </button>
+    </div>
 
     <section class="info-bar" id="informasi">
-        <span>♨ Penyajian otomatis pada suhu target 65°C</span>
-        <span class="temperature">🌡 65°C</span>
+        <span>♨ Sistem penyimpanan makanan hangat</span>
+        <span class="temperature">🌡 Target 60–65°C</span>
     </section>
 
     <section id="menu-makanan">
-        <div class="section-heading">
-            <h3>Menu Makanan</h3>
-            <p>Pilih makanan favoritmu dari menu yang tersedia.</p>
-        </div>
-
         @forelse ($menus as $menu)
 
             <p class="menu-date">
@@ -530,13 +850,11 @@
             </p>
 
             <div class="menu-grid">
-
                 @forelse ($menu->items as $item)
 
                     @if ($item->product && $item->product->is_available)
 
                         <article class="food-card">
-
                             <div class="food-photo">
                                 @if ($item->product->image)
                                     <img
@@ -571,24 +889,21 @@
                                 Sisa {{ $item->remaining_portions }} porsi
                             </p>
 
-                            
-@php
-    $slot = $slotsByProduct->get($item->product_id);
-@endphp
+                            @php
+                                $slot = $slotsByProduct->get($item->product_id);
+                            @endphp
 
-<button
-    class="order-button"
-    type="button"
-    data-product-id="{{ $item->product_id }}"
-    data-price="{{ $item->product->price }}"
-    data-slot-code="{{ $slot ? $slot->slot_number : '' }}"
-    data-machine-id="{{ $slot?->machine_id ?? '' }}"
-    {{ $item->remaining_portions < 1 || !$slot ? 'disabled' : '' }}
->
-    🛒 &nbsp; Pesan
-</button>
-
-
+                            <button
+                                class="order-button"
+                                type="button"
+                                data-product-id="{{ $item->product_id }}"
+                                data-price="{{ $item->product->price }}"
+                                data-slot-code="{{ $slot ? $slot->slot_number : '' }}"
+                                data-machine-id="{{ $slot?->machine_id ?? '' }}"
+                                {{ $item->remaining_portions < 1 || !$slot ? 'disabled' : '' }}
+                            >
+                                🛒 Pesan Makanan
+                            </button>
                         </article>
 
                     @endif
@@ -598,7 +913,6 @@
                         Belum ada makanan dalam menu ini.
                     </div>
                 @endforelse
-
             </div>
 
         @empty
@@ -607,47 +921,42 @@
                 <p>Silakan periksa kembali nanti.</p>
             </div>
         @endforelse
-
     </section>
-
 </main>
 
-<nav class="bottom-nav">
-    <div class="bottom-nav-inner">
-
-        <a href="{{ url('/menu') }}" class="nav-item active">
-            <span class="nav-icon">⌂</span>
-            <span>Beranda</span>
-        </a>
-
-        <a href="#" class="nav-item"
-           onclick="alert('Halaman pesanan belum dibuat.'); return false;">
-            <span class="nav-icon">▤</span>
-            <span>Pesanan</span>
-        </a>
-
-        <a href="#" class="nav-item"
-           onclick="alert('Halaman riwayat belum dibuat.'); return false;">
-            <span class="nav-icon">▦</span>
-            <span>Riwayat</span>
-        </a>
-
-        <a href="#" class="nav-item"
-           onclick="alert('Halaman profil belum dibuat.'); return false;">
-            <span class="nav-icon">♙</span>
-            <span>Profil</span>
-        </a>
-
-    </div>
-</nav>
 
 
-<footer>
-    Sistem Perangkat Lunak Mesin Penjual Makanan Panas Otomatis
-</footer>
+
+
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
+    const landingPage = document.getElementById('kiosk-landing');
+    const menuPage = document.getElementById('kiosk-menu');
+
+    document.getElementById('start-order-button')
+        .addEventListener('click', function () {
+            landingPage.classList.add('kiosk-hidden');
+            menuPage.classList.remove('kiosk-hidden');
+
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        });
+
+    document.getElementById('back-to-landing')
+        .addEventListener('click', function () {
+            menuPage.classList.add('kiosk-hidden');
+            landingPage.classList.remove('kiosk-hidden');
+
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        });
+
     const money = value =>
         'Rp' + Number(value).toLocaleString('id-ID');
 

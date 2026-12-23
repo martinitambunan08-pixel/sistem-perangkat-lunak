@@ -28,7 +28,159 @@
         </button>
     </header>
 
-    {{-- Statistik --}}
+    {{-- Form tambah menu --}}
+    <section class="panel mb-7 overflow-hidden">
+        <div class="border-b border-sajihangat-border px-5 py-5 sm:px-7">
+            <h2 class="text-lg font-extrabold text-sajihangat-dark">
+                Tambah Menu Harian
+            </h2>
+            <p class="mt-1 text-sm leading-6 text-sajihangat-muted">
+                Harga akan memperbarui harga produk di database.
+                Pilih status Aktif agar menu dapat ditampilkan oleh halaman customer.
+            </p>
+        </div>
+
+        <form action="{{ route('admin.daily-menu.store') }}" method="POST" class="p-5 sm:p-7">
+            @csrf
+
+            {{-- Tanggal dan status --}}
+            <div class="mb-8 grid grid-cols-1 gap-5 md:grid-cols-2">
+                <div>
+                    <label for="menu_date" class="mb-2 block text-sm font-semibold text-sajihangat-dark">
+                        Tanggal Menu
+                    </label>
+
+                    <input
+                        type="date"
+                        id="menu_date"
+                        name="menu_date"
+                        value="{{ old('menu_date', now()->toDateString()) }}"
+                        required
+                        class="form-input"
+                    >
+                </div>
+
+                <div>
+                    <label for="status" class="mb-2 block text-sm font-semibold text-sajihangat-dark">
+                        Status Menu
+                    </label>
+
+                    <select id="status" name="status" required class="form-input">
+                        <option value="draft" {{ old('status') === 'draft' ? 'selected' : '' }}>
+                            Draft
+                        </option>
+                        <option value="active" {{ old('status', 'active') === 'active' ? 'selected' : '' }}>
+                            Aktif
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            {{-- Pilihan produk --}}
+            <div class="mb-5">
+                <h3 class="text-lg font-bold text-sajihangat-dark">
+                    Pilih Produk
+                </h3>
+                <p class="mt-1 text-sm text-sajihangat-muted">
+                    Centang produk, lalu masukkan harga dan jumlah porsi yang tersedia.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                @forelse ($products as $product)
+                    <div class="rounded-xl border border-sajihangat-border bg-white p-4 transition hover:border-[#D9B69A] sm:p-5">
+                        <div class="mb-5 flex items-start gap-3">
+                            <input
+                                type="checkbox"
+                                id="product_{{ $product->id }}"
+                                name="product_ids[]"
+                                value="{{ $product->id }}"
+                                {{ in_array($product->id, old('product_ids', [])) ? 'checked' : '' }}
+                                class="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[#BD360D]"
+                            >
+
+                            <div class="min-w-0">
+                                <label
+                                    for="product_{{ $product->id }}"
+                                    class="cursor-pointer text-sm font-bold text-sajihangat-dark"
+                                >
+                                    {{ $product->name }}
+                                </label>
+
+                                <p class="mt-1 text-xs text-sajihangat-muted">
+                                    {{ $product->category->name ?? 'Tanpa kategori' }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label
+                                    for="price_{{ $product->id }}"
+                                    class="mb-2 block text-xs font-semibold text-sajihangat-dark"
+                                >
+                                    Harga (Rp)
+                                </label>
+
+                                <input
+                                    type="number"
+                                    id="price_{{ $product->id }}"
+                                    name="prices[{{ $product->id }}]"
+                                    min="0"
+                                    step="500"
+                                    value="{{ old('prices.' . $product->id, (int) $product->price) }}"
+                                    required
+                                    class="form-input"
+                                >
+                            </div>
+
+                            <div>
+                                <label
+                                    for="portions_{{ $product->id }}"
+                                    class="mb-2 block text-xs font-semibold text-sajihangat-dark"
+                                >
+                                    Jumlah Porsi
+                                </label>
+
+                                <input
+                                    type="number"
+                                    id="portions_{{ $product->id }}"
+                                    name="portions[{{ $product->id }}]"
+                                    min="0"
+                                    step="1"
+                                    value="{{ old('portions.' . $product->id, 10) }}"
+                                    required
+                                    class="form-input"
+                                >
+                            </div>
+                        </div>
+                    </div>
+                @empty
+                    <div class="rounded-xl border border-dashed border-sajihangat-border px-5 py-10 text-center xl:col-span-2">
+                        <p class="text-sm text-sajihangat-muted">
+                            Belum ada produk di database.
+                        </p>
+                    </div>
+                @endforelse
+            </div>
+
+            <div class="mt-7 flex justify-end border-t border-sajihangat-border pt-5">
+                <button type="submit" class="btn-primary">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17"
+                         viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l7 7v9a2 2 0 0 1-2 2Z"/>
+                        <path d="M17 21v-8H7v8"/>
+                        <path d="M7 3v5h8"/>
+                    </svg>
+                    Simpan Menu
+                </button>
+            </div>
+        </form>
+    </section>
+
+    
+{{-- Statistik --}}
     <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article class="panel p-5">
             <p class="text-xs font-semibold text-sajihangat-muted">Total Menu</p>
@@ -246,71 +398,4 @@
             </div>
         @endif
     </section>
-
-    {{-- Modal buat menu --}}
-    <div id="menuModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
-        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <div class="mb-5 flex items-center justify-between gap-3">
-                <h3 class="text-lg font-extrabold">Buat Menu Harian</h3>
-
-                <button type="button" onclick="closeMenuModal()"
-                        class="flex h-9 w-9 items-center justify-center rounded-lg border border-sajihangat-border text-sajihangat-muted transition hover:border-sajihangat-primary hover:text-sajihangat-primary"
-                        aria-label="Tutup">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M18 6 6 18M6 6l12 12"/>
-                    </svg>
-                </button>
-            </div>
-
-            <form method="POST" action="{{ route('admin.daily-menu.store') }}">
-                @csrf
-
-                <div>
-                    <label for="menu_date" class="form-label">Tanggal Menu</label>
-                    <input id="menu_date" name="menu_date" type="date"
-                           value="{{ old('menu_date', now()->toDateString()) }}"
-                           class="form-input" required>
-
-                    <p class="mt-1.5 text-[10px] text-sajihangat-muted">
-                        Satu tanggal hanya boleh memiliki satu menu.
-                    </p>
-                </div>
-
-                <div class="mt-5 flex justify-end gap-2">
-                    <button type="button" onclick="closeMenuModal()" class="btn-secondary">
-                        Batal
-                    </button>
-                    <button type="submit" class="btn-primary">
-                        Simpan &amp; Atur Produk
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 @endsection
-
-@push('scripts')
-    <script>
-        function openMenuModal() {
-            const modal = document.getElementById('menuModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeMenuModal() {
-            const modal = document.getElementById('menuModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        document.getElementById('menuModal').addEventListener('click', function (event) {
-            if (event.target === this) {
-                closeMenuModal();
-            }
-        });
-
-        @if ($errors->any() && old('menu_date'))
-            openMenuModal();
-        @endif
-    </script>
-@endpush
